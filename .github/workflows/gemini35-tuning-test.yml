@@ -1,23 +1,29 @@
-name: TEST approved synthetic translation integration R10_0053
+name: PRACTICAL320 existing TEST S3 private Drive transfer
 "on":
   push:
     branches: [research/gemini35-tuning-test]
     paths: [.github/workflows/gemini35-tuning-test.yml]
 permissions:
   contents: read
-  id-token: write
 concurrency:
-  group: synthetic-translation-integration-r10-0053
+  group: practical320-20261128-r1
   cancel-in-progress: false
 jobs:
-  check:
-    if: github.run_attempt == 1
+  research-s3:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt == 1 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 7
+    timeout-minutes: 70
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ENABLE_GENERATION: "true"
+      ENABLE_TUNING: "false"
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
       - uses: actions/checkout@v7
-      - name: Install Cloud Storage client
-        run: python -m pip install --disable-pip-version-check --quiet google-cloud-storage==3.17.2
+        with:
+          persist-credentials: false
       - name: Existing TEST identity
         id: auth
         uses: google-github-actions/auth@v3
@@ -25,119 +31,70 @@ jobs:
           project_id: gen-lang-client-0422436907
           workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
           service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
-      - name: Approved two-call synthetic translation test
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/cloud-platform
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Read frozen private Drive bundle, run S3 only, write private evidence only
         shell: bash
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DRIVE_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
           set -euo pipefail
+          umask 077
           python - <<'PY'
-          import hashlib, json, os, time, urllib.request, urllib.error, sys
-          from google.cloud import storage
-          BUCKET='ko-lao-gemini35-tuning-460077888071'
-          PREFIX='diagnostics/chat-connection-r10-0053/'
-          CAMPAIGN='ko_lao_g35_g38_practical320_20261128_r1/'
-          MODEL='gemini-3.5-flash-lite'
-          SOURCE='오늘 저녁 7시에 전화할게.'
-          KEY=os.environ.get('GEMINI_API_KEY','')
-          records=[]
-          attempts=0
-          def require(ok,label):
-              if not ok: raise RuntimeError(label)
-          def canon(x):
-              return (json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n').encode()
-          def sha(x):
-              return hashlib.sha256(x).hexdigest()
-          def inventory():
-              blobs=list(client.list_blobs(BUCKET,prefix=CAMPAIGN,max_results=729,timeout=30,retry=None))
-              require(len(blobs)==728,'EXISTING_CAMPAIGN_COUNT_CHANGED')
-              rows=[{'object':b.name,'bytes':int(b.size),'generation':str(b.generation)} for b in blobs]
-              for paid,expected in [(True,'aeaf2ef7cb8818786088e96a5110e3bb77b0e04cd40380bf15417495957593e5'),(False,'8378b17454959ca0e19a0e2a32d5e5d63d809ec1adb7fd8bb487bf0312c28389')]:
-                  group=sorted([r for r in rows if r['object'].startswith(CAMPAIGN+'paid/')==paid],key=lambda r:r['object'])
-                  require(sha(canon(group))==expected,'EXISTING_CAMPAIGN_METADATA_CHANGED')
-          def save(name,data,content_type='application/json'):
-              blob=client.bucket(BUCKET).blob(PREFIX+name)
-              blob.upload_from_string(data,content_type=content_type,if_generation_match=0,timeout=30,retry=None)
-              gen=int(blob.generation)
-              actual=client.bucket(BUCKET).blob(PREFIX+name,generation=gen).download_as_bytes(if_generation_match=gen,raw_download=True,timeout=30,retry=None)
-              require(actual==data,'STORAGE_READBACK_MISMATCH')
-              return {'object':PREFIX+name,'generation':str(gen),'bytes':len(data),'sha256':sha(data)}
+          import hashlib,io,json,os,pathlib,subprocess,sys,urllib.request,urllib.error,zipfile
+          def need(ok,code):
+              if not ok: raise RuntimeError(code)
+          def sha(b): return hashlib.sha256(b).hexdigest()
           class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self,*args,**kwargs):
-                  return None
-          def translate(leg,message,prompt):
-              global attempts
-              require(attempts<2,'TWO_CALL_CAP')
-              body={'systemInstruction':{'parts':[{'text':prompt}]},'contents':[{'role':'user','parts':[{'text':message}]}],'generationConfig':{'maxOutputTokens':1024,'thinkingConfig':{'thinkingLevel':'MINIMAL'}}}
-              data=canon(body)
-              require(len(data)<=16000 and ((len(data)+256)*0.30+2048*2.50)/1000000<=0.01,'RESERVATION_LIMIT')
-              intent=save(leg+'_intent.json',canon({'leg':leg,'model':MODEL,'request':body,'request_sha256':sha(data),'reserved_usd':0.01,'automatic_retry':False}))
-              record={'leg':leg,'input':message,'request_sha256':sha(data),'intent':intent,'status':'UNKNOWN'}
-              records.append(record)
-              req=urllib.request.Request('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',data=data,method='POST',headers={'x-goog-api-key':KEY,'Content-Type':'application/json'})
-              attempts+=1
-              started=time.perf_counter()
+              def redirect_request(self,*a,**k):raise RuntimeError('DRIVE_REDIRECT_BLOCKED')
+          def transfer(method,id,body=None):
+              need(id in {'17T1PALXiL0r_5mVs9retyAmbSuP_cngn','10f-Xz2rPfC0EgRmjq_BeBTDkOitMBXYP'},'DRIVE_FILE_SCOPE')
+              need(method=='GET' or (method=='PATCH' and id=='10f-Xz2rPfC0EgRmjq_BeBTDkOitMBXYP' and body is not None),'DRIVE_WRITE_SCOPE')
+              url=('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media') if method=='GET' else ('https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=media')
+              headers={'Authorization':'Bearer '+os.environ['DRIVE_TOKEN']}
+              if body is not None: headers['Content-Type']='application/zip'
               try:
-                  with urllib.request.build_opener(NoRedirect()).open(req,timeout=90) as response:
-                      status=response.status
-                      raw=response.read(2000001)
-              except urllib.error.HTTPError as exc:
-                  status=exc.code
-                  raw=exc.read(2000001)
-              except Exception as exc:
-                  record['error_type']=type(exc).__name__
-                  record['elapsed_s']=round(time.perf_counter()-started,6)
-                  return None
-              record['elapsed_s']=round(time.perf_counter()-started,6)
-              record['http_status']=status
-              require(len(raw)<=2000000,'RESPONSE_SIZE_LIMIT')
-              record['raw_receipt']=save(leg+'_response.json',raw)
-              if status!=200:
-                  record['status']='HTTP_ERROR'
-                  return None
-              result=json.loads(raw)
-              candidates=result.get('candidates',[])
-              if len(candidates)!=1 or candidates[0].get('finishReason')!='STOP':
-                  record['status']='INVALID_RESPONSE'
-                  return None
-              answer=''.join(p.get('text','') for p in candidates[0].get('content',{}).get('parts',[]) if not p.get('thought',False)).strip()
-              usage=result.get('usageMetadata')
-              require(isinstance(usage,dict),'MISSING_USAGE')
-              input_tokens=usage.get('promptTokenCount')
-              output_tokens=usage.get('candidatesTokenCount')
-              thoughts=usage.get('thoughtsTokenCount',0)
-              require(all(isinstance(n,int) and 0<=n<=100000 for n in (input_tokens,output_tokens,thoughts)),'USAGE_INVALID')
-              estimated=(input_tokens*0.30+(output_tokens+thoughts)*2.50)/1000000
-              record.update(usage={'input_tokens':input_tokens,'output_tokens':output_tokens,'thought_tokens':thoughts},estimated_usd=estimated,finish_reason='STOP')
-              require(estimated<=0.01,'ESTIMATED_COST_LIMIT')
-              require(bool(answer) and len(answer.encode())<=12000,'EMPTY_OR_OVERSIZE_ANSWER')
-              record.update(status='SUCCESS',output=answer,output_sha256=sha(answer.encode()))
-              return answer
-          try:
-              require(bool(KEY),'EXISTING_KEY_UNAVAILABLE')
-              client=storage.Client(project='gen-lang-client-0422436907')
-              inventory()
-              require(not list(client.list_blobs(BUCKET,prefix=PREFIX,max_results=1,timeout=30,retry=None)),'DIAGNOSTIC_ALREADY_EXISTS')
-              save('claim.json',canon({'test':'R10_0053','source':SOURCE,'max_calls':2,'management_budget_usd':0.10,'model':MODEL,'run_id':os.environ.get('GITHUB_RUN_ID'),'run_attempt':os.environ.get('GITHUB_RUN_ATTEMPT')}))
-              error=None
-              try:
-                  first=translate('KF',SOURCE,'Translate the supplied Korean chat message into natural Lao. Preserve the speaker, time, action and intention. Output only the Lao translation.')
-                  if first is not None:
-                      translate('KB',first,'Translate only the supplied Lao chat message into natural Korean. Preserve what it actually says. Output only the Korean translation.')
-              except Exception as exc:
-                  error=type(exc).__name__
-              inventory()
-              result={'test':'R10_0053','model':MODEL,'source':SOURCE,'attempted':attempts,'successful':sum(r['status']=='SUCCESS' for r in records),'max_calls':2,'management_budget_usd':0.10,'reserved_usd':attempts*0.01,'records':records,'error_type':error,'existing_campaign_metadata_unchanged':True}
-              data=canon(result)
-              receipt=save('result.json',data)
-              print('R10_0053_RESULT_JSON='+data.decode().rstrip('\n'),flush=True)
-              print('R10_0053_RESULT_SHA256='+receipt['sha256'],flush=True)
-              print('R10_0053_RESULT_GENERATION='+receipt['generation'],flush=True)
-              print('R10_0053_GCS_READBACK_OK',flush=True)
-              if attempts!=2 or result['successful']!=2 or error is not None:
-                  sys.exit(1)
-              print('R10_0053_TRANSLATION_INTEGRATION_OK',flush=True)
-          except Exception as exc:
-              print('INTEGRATION_FAILED '+type(exc).__name__,flush=True)
-              sys.exit(1)
+                  with urllib.request.build_opener(NoRedirect()).open(urllib.request.Request(url,method=method,data=body,headers=headers),timeout=60) as r:
+                      need(r.status==200,'DRIVE_HTTP_STATUS')
+                      raw=r.read(64000001)
+                      need(len(raw)<=64000000,'DRIVE_SIZE')
+                      return raw
+              except urllib.error.HTTPError as e:
+                  print('DRIVE_HTTP_ERROR',method,e.code,flush=True)
+                  raise RuntimeError('DRIVE_HTTP_ERROR') from None
+          need(os.environ['ENABLE_GENERATION']=='true' and os.environ['ENABLE_TUNING']=='false','S3_SCOPE')
+          input_id='17T1PALXiL0r_5mVs9retyAmbSuP_cngn'
+          output_id='10f-Xz2rPfC0EgRmjq_BeBTDkOitMBXYP'
+          sentinel='644ceb2588466791c85d924c566bb695f1bf712c650c1bbc405ec3486908c9be'
+          need(sha(transfer('GET',output_id))==sentinel,'OUTPUT_PRECONDITION')
+          raw=transfer('GET',input_id)
+          need(len(raw)==77742 and sha(raw)=='a1f15f20374d14106f21182ae68ada4721747a2b63c85992fa556340ec64a2b4','INPUT_RUNTIME_PIN')
+          names={'runner.py','transport.py','wire.py','test_runner.py','service.cjs','prompt-config.json','ORIGINAL.yml','private_frozen_input.zip','protected_pins.json','authorization_overlay.json','COST_SAFETY.json','pins.json'}
+          dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'practical320-private-drive-runtime';dest.mkdir(exist_ok=False)
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              need(len(z.namelist())==len(names) and set(z.namelist())==names and z.testzip() is None,'RUNTIME_ZIP')
+              for n in names:(dest/n).write_bytes(z.read(n))
+          need(sha((dest/'private_frozen_input.zip').read_bytes())=='a5c2f311253901e9d7d3583f560a1c5f1aab3f95773c312fe8eecca8f2d10935','FROZEN_INPUT')
+          print('PRIVATE_RUNTIME_PIN_OK; FROZEN_INPUT_PIN_OK',flush=True)
+          (dest/'STAGE_DECISION.json').write_text("{\"campaign_id\":\"KO_LAO_G35_G38_PRACTICAL320_20261128_R1\",\"authorize_phase\":\"S3\",\"prior_count\":160,\"technical_safety_passed\":true,\"proceed_with_frozen_plan\":true,\"checkpoint_backup\":{\"stage\":\"S2\",\"owner_only\":true,\"actual_redownload\":true,\"exact_sha256\":true,\"zip_crc_pass\":true,\"manifest_all_pass\":true,\"sha256\":\"0bec88785b4662bdaf34211175fcd1d47684f15630d559d377f1f21ac882caee\"},\"decision_basis\":\"S2 completed 80/80 and cumulative 160; owner-only verified; independent blinded evaluation prepared; no change in frozen plan\"}",encoding='utf-8')
+          child=os.environ.copy();child.pop('DRIVE_TOKEN',None);child['RESULT_DIR']=str(dest/'result')
+          p=subprocess.run([sys.executable,str(dest/'runner.py'),'S3'],cwd=dest,env=child,capture_output=True,timeout=3900)
+          evidence=dest/'result/evidence.zip'
+          need(evidence.is_file(),'FREE_EVIDENCE_MISSING')
+          out=evidence.read_bytes();need(len(out)<=64000000,'EVIDENCE_SIZE')
+          with zipfile.ZipFile(io.BytesIO(out)) as z:
+              need(z.testzip() is None and set(z.namelist())=={'REMOTE_REPORT.json','MANIFEST_SHA256.json'},'EVIDENCE_ZIP')
+              report_bytes=z.read('REMOTE_REPORT.json')
+              manifest=json.loads(z.read('MANIFEST_SHA256.json'))
+              need(manifest=={'REMOTE_REPORT.json':{'bytes':len(report_bytes),'sha256':sha(report_bytes)}},'EVIDENCE_MANIFEST')
+              report=json.loads(report_bytes)
+              need(report['campaign_id']=='KO_LAO_G35_G38_PRACTICAL320_20261128_R1' and report['phase']=='S3' and report['run_id']==os.environ['GITHUB_RUN_ID'],'FREE_REPORT_SCOPE')
+              need(type(report['actual_model_posts_new']) is int and 0<=report['actual_model_posts_new']<=80,'S3_MODEL_CAP')
+          need(sha(transfer('GET',output_id))==sentinel,'OUTPUT_CONCURRENT_CHANGE')
+          transfer('PATCH',output_id,out)
+          back=transfer('GET',output_id);need(back==out,'OUTPUT_READBACK')
+          print('PRIVATE_S3_EVIDENCE_SHA256='+sha(back)+' BYTES='+str(len(back)),flush=True)
+          print('S3_STATUS='+report['status']+' MODEL_POSTS='+str(report['actual_model_posts_new']),flush=True)
+          need(p.returncode==0 and report['status']=='S3_COMPLETE' and 0<=report['actual_model_posts_new']<=80,'FREE_GATE_NOT_COMPLETE')
           PY
