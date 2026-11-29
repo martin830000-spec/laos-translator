@@ -1,4 +1,4 @@
-name: Approved LF KB GEN V1 PRACTICAL300
+name: Gemini 3.5 V2 Recovery Controlled TEST
 "on":
   push:
     branches: [research/gemini35-tuning-test]
@@ -6,88 +6,47 @@ name: Approved LF KB GEN V1 PRACTICAL300
 permissions:
   contents: read
 concurrency:
-  group: lf-kb-gen-v1-practical300-20261129
+  group: gemini35-sft-v2-pilot1-20261116
   cancel-in-progress: false
 jobs:
-  research-lf-kb-gen:
+  v2-recovery:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt == 1 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
     env:
-      PRACTICAL300_EXECUTION_AUTHORIZED: "GEMINI35_LF_KB_GEN_V1_PRACTICAL300_20261129"
-      ENABLE_GENERATION: "true"
+      V2_MODE: "CLOSED"
       ENABLE_TUNING: "false"
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      ENABLE_GENERATION: "false"
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out designated TEST branch
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Existing TEST identity
-        id: auth
+      - name: Authenticate existing TEST identity
+        if: ${{ env.V2_MODE != 'CLOSED' }}
         uses: google-github-actions/auth@v3
         with:
           project_id: gen-lang-client-0422436907
           workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
           service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/cloud-platform
-      - uses: google-github-actions/setup-gcloud@v3
-      - name: Execute approved independent LF120 and KB180 research and save evidence
+      - name: Set up existing Google Cloud CLI path
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: google-github-actions/setup-gcloud@v3
+      - name: Execute reviewed bounded TEST mode
         shell: bash
-        env:
-          DRIVE_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
           set -euo pipefail
           umask 077
-          python - <<'PY'
-          import hashlib,io,json,os,pathlib,subprocess,sys,urllib.request,urllib.error,zipfile
-          def need(ok,code):
-              if not ok: raise RuntimeError(code)
-          def sha(b): return hashlib.sha256(b).hexdigest()
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self,*a,**k):raise RuntimeError('DRIVE_REDIRECT_BLOCKED')
-          fid='1tgR7swtdLdXzy0ABuoEPohE-9A27eLGw'
-          def transfer(method,body=None):
-              need(method=='GET' or (method=='PATCH' and body is not None),'DRIVE_SCOPE')
-              url=('https://www.googleapis.com/drive/v3/files/'+fid+'?alt=media') if method=='GET' else ('https://www.googleapis.com/upload/drive/v3/files/'+fid+'?uploadType=media')
-              headers={'Authorization':'Bearer '+os.environ['DRIVE_TOKEN']}
-              if body is not None: headers['Content-Type']='application/zip'
-              try:
-                  with urllib.request.build_opener(NoRedirect()).open(urllib.request.Request(url,method=method,data=body,headers=headers),timeout=60) as r:
-                      need(r.status==200,'DRIVE_HTTP_STATUS')
-                      raw=r.read(64000001);need(len(raw)<=64000000,'DRIVE_SIZE');return raw
-              except urllib.error.HTTPError as e:
-                  print('DRIVE_HTTP_ERROR',method,e.code,flush=True)
-                  raise RuntimeError('DRIVE_HTTP_ERROR') from None
-          pin='c2a1ad556f3a0f7d5f65d87d08a0cbb232bc92c36769646d862bee9aaf68dc71'
-          raw=transfer('GET');need(len(raw)==107423 and sha(raw)==pin,'INPUT_RUNTIME_PIN')
-          names={'05_PLAN300_NOT_AUTHORIZED.json','06_REQUEST_BODIES300_OFFLINE.json','07_LEDGER_NOT_AUTHORIZED.json','APPROVAL.json','EXECUTION_PLAN.json','PREPARATION_STATUS.json','PRIOR_LOCKS.json','RUNTIME_LOCAL_VALIDATION.json','protected_pins.json','research_runner.py','runner_context.py','test_offline.py','transport.py','wire.py','MANIFEST_SHA256.json'}
-          dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'lf-kb-gen-practical300';dest.mkdir(exist_ok=False)
-          with zipfile.ZipFile(io.BytesIO(raw)) as z:
-              need(len(z.namelist())==len(names) and set(z.namelist())==names and z.testzip() is None,'RUNTIME_ZIP')
-              manifest=json.loads(z.read('MANIFEST_SHA256.json'))
-              need(manifest=={n:{'bytes':len(z.read(n)),'sha256':sha(z.read(n))} for n in names-{'MANIFEST_SHA256.json'}},'RUNTIME_MANIFEST')
-              for n in names:(dest/n).write_bytes(z.read(n))
-          child=os.environ.copy();child.pop('DRIVE_TOKEN',None);child['RESULT_DIR']=str(dest/'result')
-          subprocess.run([sys.executable,str(dest/'research_runner.py'),'VALIDATE_ONLY'],cwd=dest,env=child,check=True,timeout=60)
-          p=subprocess.run([sys.executable,str(dest/'research_runner.py'),'RUN'],cwd=dest,env=child,capture_output=True,timeout=3900)
-          evidence=dest/'result/evidence.zip'
-          need(evidence.is_file(),'EVIDENCE_MISSING')
-          out=evidence.read_bytes();need(len(out)<=64000000,'EVIDENCE_SIZE')
-          with zipfile.ZipFile(io.BytesIO(out)) as z:
-              need(z.testzip() is None and set(z.namelist())=={'REMOTE_REPORT.json','MANIFEST_SHA256.json'},'EVIDENCE_ZIP')
-              rb=z.read('REMOTE_REPORT.json')
-              need(json.loads(z.read('MANIFEST_SHA256.json'))=={'REMOTE_REPORT.json':{'bytes':len(rb),'sha256':sha(rb)}},'EVIDENCE_MANIFEST')
-              report=json.loads(rb)
-              need(report['campaign_id']=='GEMINI35_LF_KB_GEN_V1_PRACTICAL300_20261129' and report['run_id']==os.environ['GITHUB_RUN_ID'],'REPORT_SCOPE')
-              need(type(report['actual_model_posts_new']) is int and 0<=report['actual_model_posts_new']<=300,'MODEL_CAP')
-          need(sha(transfer('GET'))==pin,'OUTPUT_CONCURRENT_CHANGE')
-          transfer('PATCH',out)
-          back=transfer('GET');need(back==out,'OUTPUT_READBACK')
-          print('PRIVATE_PRACTICAL300_EVIDENCE_SHA256='+sha(back)+' BYTES='+str(len(back)),flush=True)
-          print('PRACTICAL300_STATUS='+report['status']+' MODEL_POSTS='+str(report['actual_model_posts_new']),flush=True)
-          need(p.returncode==0 and report['status']=='COMPLETE300' and report['actual_model_posts_new']==300,'RESEARCH_NOT_COMPLETE')
-          PY
+          echo 'V2_CLOSED_NO_ACTION enabled=false max_new=0 next_new_authorization=0'
+      - name: Preserve encrypted evidence only
+        if: ${{ always() && env.V2_MODE != 'CLOSED' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: v2-execution-${{ github.run_id }}
+          path: ${{ runner.temp }}/v2_execution_encrypted.json
+          if-no-files-found: error
+          retention-days: 7
