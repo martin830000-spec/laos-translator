@@ -18,7 +18,7 @@ jobs:
       id-token: write
     env:
       AB96_EXECUTION_AUTHORIZED: "GEMINI35_KF_LB_BASELINE_THINKING_AB96_20261130"
-      ENABLE_GENERATION: "false"
+      ENABLE_GENERATION: "true"
       ENABLE_TUNING: "false"
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
@@ -35,7 +35,7 @@ jobs:
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/cloud-platform
       - uses: google-github-actions/setup-gcloud@v3
-      - name: Free synthetic authentication and storage preflight (zero generation)
+      - name: Execute approved frozen AB96 research and save evidence
         shell: bash
         env:
           DRIVE_TOKEN: ${{ steps.auth.outputs.access_token }}
@@ -74,12 +74,21 @@ jobs:
                   (dest/n).parent.mkdir(parents=True,exist_ok=True);(dest/n).write_bytes(z.read(n))
           child=os.environ.copy();child.pop('DRIVE_TOKEN',None);child['RESULT_DIR']=str(dest/'result')
           subprocess.run([sys.executable,str(dest/'research_runner.py'),'VALIDATE_ONLY'],cwd=dest,env=child,check=True,timeout=60)
-          # Verify exact file write/read permission without changing its bytes.
-          need(sha(transfer('GET'))==pin,'INPUT_CONCURRENT_CHANGE')
-          transfer('PATCH',raw)
-          need(transfer('GET')==raw,'FREE_DRIVE_READBACK')
-          subprocess.run([sys.executable,str(dest/'test_offline.py')],cwd=dest,env=child,check=True,timeout=300)
-          subprocess.run([sys.executable,'-O',str(dest/'test_offline.py')],cwd=dest,env=child,check=True,timeout=300)
-          subprocess.run([sys.executable,str(dest/'preflight.py')],cwd=dest,env=child,check=True,timeout=900)
-          print('AB96_FREE_PASS API_CALLS=0 DRIVE_READBACK=PASS',flush=True)
+          p=subprocess.run([sys.executable,str(dest/'research_runner.py'),'RUN'],cwd=dest,env=child,capture_output=True,timeout=3900)
+          evidence=dest/'result/evidence.zip'
+          need(evidence.is_file(),'EVIDENCE_MISSING')
+          out=evidence.read_bytes();need(len(out)<=64000000,'EVIDENCE_SIZE')
+          with zipfile.ZipFile(io.BytesIO(out)) as z:
+              need(z.testzip() is None and set(z.namelist())=={'REMOTE_REPORT.json','MANIFEST_SHA256.json'},'EVIDENCE_ZIP')
+              rb=z.read('REMOTE_REPORT.json')
+              need(json.loads(z.read('MANIFEST_SHA256.json'))=={'REMOTE_REPORT.json':{'bytes':len(rb),'sha256':sha(rb)}},'EVIDENCE_MANIFEST')
+              report=json.loads(rb)
+              need(report['campaign_id']=='GEMINI35_KF_LB_BASELINE_THINKING_AB96_20261130' and report['run_id']==os.environ['GITHUB_RUN_ID'],'REPORT_SCOPE')
+              need(type(report['actual_model_posts_new']) is int and 0<=report['actual_model_posts_new']<=96,'MODEL_CAP')
+          need(sha(transfer('GET'))==pin,'OUTPUT_CONCURRENT_CHANGE')
+          transfer('PATCH',out)
+          back=transfer('GET');need(back==out,'OUTPUT_READBACK')
+          print('PRIVATE_AB96_EVIDENCE_SHA256='+sha(back)+' BYTES='+str(len(back)),flush=True)
+          print('AB96_STATUS='+report['status']+' MODEL_POSTS='+str(report['actual_model_posts_new']),flush=True)
+          need(p.returncode==0 and report['status']=='COMPLETE96' and report['actual_model_posts_new']<=96,'RESEARCH_NOT_COMPLETE')
           PY
