@@ -1,4 +1,4 @@
-name: Approved KF GEN R2 SCREEN120
+name: Approved LB GEN R2 SCREEN120
 "on":
   push:
     branches: [research/gemini35-tuning-test]
@@ -17,8 +17,8 @@ jobs:
       contents: read
       id-token: write
     env:
-      SCREEN120_EXECUTION_AUTHORIZED: "GEMINI35_KF_GEN_R2_SCREEN120_20261129"
-      ENABLE_GENERATION: "true"
+      SCREEN120_EXECUTION_AUTHORIZED: "GEMINI35_LB_GEN_R2_SCREEN120_20261129"
+      ENABLE_GENERATION: "false"
       ENABLE_TUNING: "false"
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
@@ -35,7 +35,7 @@ jobs:
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/cloud-platform
       - uses: google-github-actions/setup-gcloud@v3
-      - name: Execute approved independent KF120 research and save evidence
+      - name: Free synthetic authentication and storage preflight (zero generation)
         shell: bash
         env:
           DRIVE_TOKEN: ${{ steps.auth.outputs.access_token }}
@@ -49,7 +49,7 @@ jobs:
           def sha(b): return hashlib.sha256(b).hexdigest()
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self,*a,**k):raise RuntimeError('DRIVE_REDIRECT_BLOCKED')
-          fid='11FCrfcswqCOvtPYikV5Zx1y7OpBWq3VS'
+          fid='1DucjNeliqYEjnKZi_GHqAj1uhnzzABVi'
           def transfer(method,body=None):
               need(method=='GET' or (method=='PATCH' and body is not None),'DRIVE_SCOPE')
               url=('https://www.googleapis.com/drive/v3/files/'+fid+'?alt=media') if method=='GET' else ('https://www.googleapis.com/upload/drive/v3/files/'+fid+'?uploadType=media')
@@ -62,10 +62,10 @@ jobs:
               except urllib.error.HTTPError as e:
                   print('DRIVE_HTTP_ERROR',method,e.code,flush=True)
                   raise RuntimeError('DRIVE_HTTP_ERROR') from None
-          pin='2af30868aec52be6d5bc4a92d74873b99bb1fcf2a30accaf387040cdb9b13b6d'
-          raw=transfer('GET');need(len(raw)==80030 and sha(raw)==pin,'INPUT_RUNTIME_PIN')
-          names=['00_RESEARCH_EVAL_CONTRACT_KO.md', '01_ROUND7_AND_R13_0009_DECISIONS.json', '02_SOURCE30_PRIVATE.json', '03_PROVENANCE_PRIVATE.json', '04_SOURCE_SELECTION_AUDIT.json', '05_PLAN120_NOT_AUTHORIZED.json', '06_REQUEST_BODIES120_OFFLINE.json', '07_LEDGER_NOT_AUTHORIZED.json', '08_BLIND_MAPPING_PRIVATE.json', '09_EVALUATOR_INPUT_ONLY.json', '10_OFFLINE_CONFIG.json', '11_VALIDATE_OFFLINE.py', 'APPROVAL.json', 'EXECUTION_PLAN.json', 'LOCAL_VALIDATION.json', 'MANIFEST_SHA256.json', 'PRIOR_LOCKS.json', 'RUNTIME_MANIFEST.json', 'preflight.py', 'prompts/ADDRESS_SCOPE.txt', 'prompts/KF_GEN_R2_DRAFT.txt', 'protected_pins.json', 'research_runner.py', 'runner_context.py', 'test_offline.py', 'transport.py', 'wire.py'];names=set(names)
-          dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'kf-gen-screen120';dest.mkdir(exist_ok=False)
+          pin='f2f4bc5cab1a5d89c8b21fb9d98a39186ef5fb2816d8aa51065d3a57f9b39d26'
+          raw=transfer('GET');need(len(raw)==80385 and sha(raw)==pin,'INPUT_RUNTIME_PIN')
+          names=['00_RESEARCH_EVAL_CONTRACT_KO.md', '01_ROUND7_AND_R13_0009_DECISIONS.json', '02_SOURCE30_PRIVATE.json', '03_PROVENANCE_PRIVATE.json', '04_SOURCE_SELECTION_AUDIT.json', '05_PLAN120_NOT_AUTHORIZED.json', '06_REQUEST_BODIES120_OFFLINE.json', '07_LEDGER_NOT_AUTHORIZED.json', '08_BLIND_MAPPING_PRIVATE.json', '09_EVALUATOR_INPUT_ONLY.json', '10_OFFLINE_CONFIG.json', '11_VALIDATE_OFFLINE.py', 'APPROVAL.json', 'EXECUTION_PLAN.json', 'LOCAL_VALIDATION.json', 'MANIFEST_SHA256.json', 'PRIOR_LOCKS.json', 'RUNTIME_MANIFEST.json', 'preflight.py', 'prompts/D2RAN_LB_BACK.txt', 'prompts/LB_GEN_R2_DRAFT.txt', 'protected_pins.json', 'research_runner.py', 'runner_context.py', 'test_offline.py', 'transport.py', 'wire.py'];names=set(names)
+          dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'lb-gen-screen120';dest.mkdir(exist_ok=False)
           with zipfile.ZipFile(io.BytesIO(raw)) as z:
               need(len(z.namelist())==len(names) and set(z.namelist())==names and z.testzip() is None,'RUNTIME_ZIP')
               manifest=json.loads(z.read('RUNTIME_MANIFEST.json'))
@@ -74,21 +74,11 @@ jobs:
                   (dest/n).parent.mkdir(parents=True,exist_ok=True);(dest/n).write_bytes(z.read(n))
           child=os.environ.copy();child.pop('DRIVE_TOKEN',None);child['RESULT_DIR']=str(dest/'result')
           subprocess.run([sys.executable,str(dest/'research_runner.py'),'VALIDATE_ONLY'],cwd=dest,env=child,check=True,timeout=60)
-          p=subprocess.run([sys.executable,str(dest/'research_runner.py'),'RUN'],cwd=dest,env=child,capture_output=True,timeout=3900)
-          evidence=dest/'result/evidence.zip'
-          need(evidence.is_file(),'EVIDENCE_MISSING')
-          out=evidence.read_bytes();need(len(out)<=64000000,'EVIDENCE_SIZE')
-          with zipfile.ZipFile(io.BytesIO(out)) as z:
-              need(z.testzip() is None and set(z.namelist())=={'REMOTE_REPORT.json','MANIFEST_SHA256.json'},'EVIDENCE_ZIP')
-              rb=z.read('REMOTE_REPORT.json')
-              need(json.loads(z.read('MANIFEST_SHA256.json'))=={'REMOTE_REPORT.json':{'bytes':len(rb),'sha256':sha(rb)}},'EVIDENCE_MANIFEST')
-              report=json.loads(rb)
-              need(report['campaign_id']=='GEMINI35_KF_GEN_R2_SCREEN120_20261129' and report['run_id']==os.environ['GITHUB_RUN_ID'],'REPORT_SCOPE')
-              need(type(report['actual_model_posts_new']) is int and 0<=report['actual_model_posts_new']<=120,'MODEL_CAP')
-          need(sha(transfer('GET'))==pin,'OUTPUT_CONCURRENT_CHANGE')
-          transfer('PATCH',out)
-          back=transfer('GET');need(back==out,'OUTPUT_READBACK')
-          print('PRIVATE_SCREEN120_EVIDENCE_SHA256='+sha(back)+' BYTES='+str(len(back)),flush=True)
-          print('SCREEN120_STATUS='+report['status']+' MODEL_POSTS='+str(report['actual_model_posts_new']),flush=True)
-          need(p.returncode==0 and report['status']=='COMPLETE120' and report['actual_model_posts_new']==120,'RESEARCH_NOT_COMPLETE')
+          # Verify exact file write/read permission without changing its bytes.
+          need(sha(transfer('GET'))==pin,'INPUT_CONCURRENT_CHANGE')
+          transfer('PATCH',raw)
+          need(transfer('GET')==raw,'FREE_DRIVE_READBACK')
+          subprocess.run([sys.executable,str(dest/'test_offline.py')],cwd=dest,env=child,check=True,timeout=60)
+          subprocess.run([sys.executable,str(dest/'preflight.py')],cwd=dest,env=child,check=True,timeout=900)
+          print('SCREEN120_FREE_PASS API_CALLS=0 DRIVE_READBACK=PASS',flush=True)
           PY
