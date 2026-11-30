@@ -1,4 +1,4 @@
-name: Approved frozen LB_TERMINAL_SUPPLEMENT105
+name: Gemini 3.5 V2 Recovery Controlled TEST
 "on":
   push:
     branches: [research/gemini35-tuning-test]
@@ -6,98 +6,47 @@ name: Approved frozen LB_TERMINAL_SUPPLEMENT105
 permissions:
   contents: read
 concurrency:
-  group: supplement105-20261130
+  group: gemini35-sft-v2-pilot1-20261116
   cancel-in-progress: false
 jobs:
-  research-screen:
+  v2-recovery:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt == 1 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
     env:
-      SUP105_EXECUTION_AUTHORIZED: "GEMINI35_LB_TERMINAL_SCRIPT_ABC120_20261130_SUPPLEMENT105_R1"
-      ENABLE_GENERATION: "true"
+      V2_MODE: "CLOSED"
       ENABLE_TUNING: "false"
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      ENABLE_GENERATION: "false"
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out designated TEST branch
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Existing TEST identity
-        id: auth
+      - name: Authenticate existing TEST identity
+        if: ${{ env.V2_MODE != 'CLOSED' }}
         uses: google-github-actions/auth@v3
         with:
           project_id: gen-lang-client-0422436907
           workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
           service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/cloud-platform
-      - uses: google-github-actions/setup-gcloud@v3
-      - name: Execute approved frozen SUPPLEMENT105 research and save evidence
+      - name: Set up existing Google Cloud CLI path
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: google-github-actions/setup-gcloud@v3
+      - name: Execute reviewed bounded TEST mode
         shell: bash
-        env:
-          DRIVE_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
           set -euo pipefail
           umask 077
-          python - <<'PY'
-          import hashlib,io,json,os,pathlib,subprocess,sys,urllib.request,urllib.error,zipfile,time,traceback
-          def masked(x):
-              for k in ('DRIVE_TOKEN','GEMINI_API_KEY'):
-                  if os.environ.get(k):x=x.replace(os.environ[k],'[REDACTED]')
-              return x
-          def need(ok,code):
-              if not ok: raise RuntimeError(code)
-          def sha(b): return hashlib.sha256(b).hexdigest()
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self,*a,**k):raise RuntimeError('DRIVE_REDIRECT_BLOCKED')
-          fid='16dpqi1s0a8k__WyXhQWl46w26JgSF5lE'
-          def transfer(method,body=None):
-              need(method=='GET' or (method=='PATCH' and body is not None),'DRIVE_SCOPE')
-              url=('https://www.googleapis.com/drive/v3/files/'+fid+'?alt=media') if method=='GET' else ('https://www.googleapis.com/upload/drive/v3/files/'+fid+'?uploadType=media')
-              headers={'Authorization':'Bearer '+os.environ['DRIVE_TOKEN']}
-              if body is not None: headers['Content-Type']='application/zip'
-              try:
-                  with urllib.request.build_opener(NoRedirect()).open(urllib.request.Request(url,method=method,data=body,headers=headers),timeout=60) as r:
-                      need(r.status==200,'DRIVE_HTTP_STATUS')
-                      raw=r.read(64000001);need(len(raw)<=64000000,'DRIVE_SIZE');return raw
-              except Exception as e:
-                  print(masked(json.dumps({'phase':'DRIVE_'+method,'exception_class':type(e).__name__,'message':str(e),'http_status':getattr(e,'code',None),'stack_trace':traceback.format_exc(),'utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())})),flush=True)
-                  raise
-          pin='d8de6868c39955309ced58ff80d0c9d8a2bf47fa996dd5e15997bd096a89f24a'
-          raw=transfer('GET');need(len(raw)==303467 and sha(raw)==pin,'INPUT_RUNTIME_PIN')
-          names=['APPROVAL.json', 'EXECUTION_PLAN.json', 'EXECUTOR_PINS.json', 'PRIOR_LOCKS.json', 'RUNTIME_MANIFEST.json', 'completion_contract.py', 'diagnostics.py', 'package/LOCAL_TEST_RESULTS.txt', 'package/MANIFEST_SHA256.json', 'package/OFFLINE_CONFIG.json', 'package/ORIGINAL_FROZEN.zip', 'package/PLAN105_NOT_AUTHORIZED.json', 'package/README_KO.md', 'package/frozen/00_README_KO.md', 'package/frozen/01_EVAL_CONTRACT_KO.md', 'package/frozen/02_FIXED_FIRST20_PRIVATE.json', 'package/frozen/03_PROVENANCE_PRIVATE.json', 'package/frozen/04_SELECTION_AUDIT.json', 'package/frozen/05_PLAN120_NOT_AUTHORIZED.json', 'package/frozen/06_BLIND_MAPPING_PRIVATE.json', 'package/frozen/07_LEDGER_NOT_SENT.json', 'package/frozen/08_OFFLINE_CONFIG.json', 'package/frozen/MANIFEST_SHA256.json', 'package/frozen/diff/A_to_B.diff', 'package/frozen/diff/A_to_C.diff', 'package/frozen/prompts/A.txt', 'package/frozen/prompts/B.txt', 'package/frozen/prompts/C.txt', 'package/frozen/protected_prompts/KB.txt', 'package/frozen/protected_prompts/KF_A.txt', 'package/frozen/protected_prompts/KF_S.txt', 'package/frozen/protected_prompts/LB.txt', 'package/frozen/protected_prompts/LF.txt', 'package/frozen/validate_offline.py', 'package/frozen/wire/LB01_A.json', 'package/frozen/wire/LB01_B.json', 'package/frozen/wire/LB01_C.json', 'package/frozen/wire/LB02_A.json', 'package/frozen/wire/LB02_B.json', 'package/frozen/wire/LB02_C.json', 'package/frozen/wire/LB03_A.json', 'package/frozen/wire/LB03_B.json', 'package/frozen/wire/LB03_C.json', 'package/frozen/wire/LB04_A.json', 'package/frozen/wire/LB04_B.json', 'package/frozen/wire/LB04_C.json', 'package/frozen/wire/LB05_A.json', 'package/frozen/wire/LB05_B.json', 'package/frozen/wire/LB05_C.json', 'package/frozen/wire/LB06_A.json', 'package/frozen/wire/LB06_B.json', 'package/frozen/wire/LB06_C.json', 'package/frozen/wire/LB07_A.json', 'package/frozen/wire/LB07_B.json', 'package/frozen/wire/LB07_C.json', 'package/frozen/wire/LB08_A.json', 'package/frozen/wire/LB08_B.json', 'package/frozen/wire/LB08_C.json', 'package/frozen/wire/LB09_A.json', 'package/frozen/wire/LB09_B.json', 'package/frozen/wire/LB09_C.json', 'package/frozen/wire/LB10_A.json', 'package/frozen/wire/LB10_B.json', 'package/frozen/wire/LB10_C.json', 'package/frozen/wire/LB11_A.json', 'package/frozen/wire/LB11_B.json', 'package/frozen/wire/LB11_C.json', 'package/frozen/wire/LB12_A.json', 'package/frozen/wire/LB12_B.json', 'package/frozen/wire/LB12_C.json', 'package/frozen/wire/LB13_A.json', 'package/frozen/wire/LB13_B.json', 'package/frozen/wire/LB13_C.json', 'package/frozen/wire/LB14_A.json', 'package/frozen/wire/LB14_B.json', 'package/frozen/wire/LB14_C.json', 'package/frozen/wire/LB15_A.json', 'package/frozen/wire/LB15_B.json', 'package/frozen/wire/LB15_C.json', 'package/frozen/wire/LB16_A.json', 'package/frozen/wire/LB16_B.json', 'package/frozen/wire/LB16_C.json', 'package/frozen/wire/LB17_A.json', 'package/frozen/wire/LB17_B.json', 'package/frozen/wire/LB17_C.json', 'package/frozen/wire/LB18_A.json', 'package/frozen/wire/LB18_B.json', 'package/frozen/wire/LB18_C.json', 'package/frozen/wire/LB19_A.json', 'package/frozen/wire/LB19_B.json', 'package/frozen/wire/LB19_C.json', 'package/frozen/wire/LB20_A.json', 'package/frozen/wire/LB20_B.json', 'package/frozen/wire/LB20_C.json', 'package/prior/EXECUTION_LEDGER120.json', 'package/prior/FINAL_LOCK.json', 'package/prior/TECHNICAL_STOP_ANALYSIS.json', 'package/prior/UNSENT_SLOTS.json', 'package/storage_recovery_reference.py', 'package/test_storage_recovery.py', 'preflight.py', 'protected_pins.json', 'remote_storage_probe.py', 'research_runner.py', 'runner_context.py', 'storage_recovery_reference.py', 'test_integrated_storage.py', 'test_offline.py', 'transport.py', 'validate_package.py', 'wire.py'];names=set(names)
-          dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'supplement105';dest.mkdir(exist_ok=False)
-          with zipfile.ZipFile(io.BytesIO(raw)) as z:
-              need(len(z.namelist())==len(names) and set(z.namelist())==names and z.testzip() is None,'RUNTIME_ZIP')
-              manifest=json.loads(z.read('RUNTIME_MANIFEST.json'))
-              need(manifest=={n:{'bytes':len(z.read(n)),'sha256':sha(z.read(n))} for n in names-{'RUNTIME_MANIFEST.json'}},'RUNTIME_MANIFEST')
-              for n in names:
-                  (dest/n).parent.mkdir(parents=True,exist_ok=True);(dest/n).write_bytes(z.read(n))
-          child=os.environ.copy();child.pop('DRIVE_TOKEN',None);child['RESULT_DIR']=str(dest/'result')
-          subprocess.run([sys.executable,str(dest/'research_runner.py'),'VALIDATE_ONLY'],cwd=dest,env=child,check=True,timeout=60)
-          p=subprocess.run([sys.executable,str(dest/'research_runner.py'),'RUN'],cwd=dest,env=child,capture_output=True,timeout=3900)
-          print(masked(p.stdout.decode(errors='replace')),flush=True)
-          print(masked(p.stderr.decode(errors='replace')),flush=True)
-          evidence=dest/'result/evidence.zip'
-          need(evidence.is_file(),'EVIDENCE_MISSING')
-          out=evidence.read_bytes();need(len(out)<=64000000,'EVIDENCE_SIZE')
-          with zipfile.ZipFile(io.BytesIO(out)) as z:
-              need(z.testzip() is None and set(z.namelist())=={'REMOTE_REPORT.json','STOP_DIAGNOSTICS.json','STOP_REPORT_KO.md','MASKED_EVENTS.jsonl','MANIFEST_SHA256.json'},'EVIDENCE_ZIP')
-              rb=z.read('REMOTE_REPORT.json')
-              need(json.loads(z.read('MANIFEST_SHA256.json'))=={n:{'bytes':len(z.read(n)),'sha256':sha(z.read(n))} for n in z.namelist() if n!='MANIFEST_SHA256.json'},'EVIDENCE_MANIFEST')
-              report=json.loads(rb)
-              need(report['campaign_id']=='GEMINI35_LB_TERMINAL_SCRIPT_ABC120_20261130_SUPPLEMENT105_R1' and report['run_id']==os.environ['GITHUB_RUN_ID'],'REPORT_SCOPE')
-              need(type(report['actual_model_posts_new']) is int and 0<=report['actual_model_posts_new']<=105,'MODEL_CAP')
-          need(sha(transfer('GET'))==pin,'OUTPUT_CONCURRENT_CHANGE')
-          transfer('PATCH',out)
-          back=transfer('GET');need(back==out,'OUTPUT_READBACK')
-          print('PRIVATE_SUPPLEMENT105_EVIDENCE_SHA256='+sha(back)+' BYTES='+str(len(back)),flush=True)
-          print('SUPPLEMENT105_STATUS='+report['status']+' MODEL_POSTS='+str(report['actual_model_posts_new']),flush=True)
-          sys.path.insert(0,str(dest))
-          from completion_contract import verify_completion
-          verify_completion(report,json.loads((dest/'APPROVAL.json').read_text()),json.loads((dest/'EXECUTION_PLAN.json').read_text()),p.returncode)
-          print('COMPLETION_CONTRACT_PASS',flush=True)
-          PY
+          echo 'V2_CLOSED_NO_ACTION enabled=false max_new=0 next_new_authorization=0'
+      - name: Preserve encrypted evidence only
+        if: ${{ always() && env.V2_MODE != 'CLOSED' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: v2-execution-${{ github.run_id }}
+          path: ${{ runner.temp }}/v2_execution_encrypted.json
+          if-no-files-found: error
+          retention-days: 7
