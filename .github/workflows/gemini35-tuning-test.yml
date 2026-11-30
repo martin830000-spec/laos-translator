@@ -1,4 +1,4 @@
-name: Gemini 3.5 V2 Recovery Controlled TEST
+name: Approved frozen KF_LB_OUTPUT_STYLE160
 "on":
   push:
     branches: [research/gemini35-tuning-test]
@@ -6,47 +6,86 @@ name: Gemini 3.5 V2 Recovery Controlled TEST
 permissions:
   contents: read
 concurrency:
-  group: gemini35-sft-v2-pilot1-20261116
+  group: kf_lb_style160-20261130
   cancel-in-progress: false
 jobs:
-  v2-recovery:
+  research-screen:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt == 1 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     permissions:
       contents: read
       id-token: write
     env:
-      V2_MODE: "CLOSED"
-      ENABLE_TUNING: "false"
+      STYLE160_EXECUTION_AUTHORIZED: "GEMINI35_KF_LB_OUTPUT_STYLE_LOCALIZED_AB160_20261130"
       ENABLE_GENERATION: "false"
+      ENABLE_TUNING: "false"
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
-      - name: Check out designated TEST branch
-        if: ${{ env.V2_MODE != 'CLOSED' }}
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Authenticate existing TEST identity
-        if: ${{ env.V2_MODE != 'CLOSED' }}
+      - name: Existing TEST identity
+        id: auth
         uses: google-github-actions/auth@v3
         with:
           project_id: gen-lang-client-0422436907
           workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
           service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
-      - name: Set up existing Google Cloud CLI path
-        if: ${{ env.V2_MODE != 'CLOSED' }}
-        uses: google-github-actions/setup-gcloud@v3
-      - name: Execute reviewed bounded TEST mode
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/cloud-platform
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Free synthetic authentication and storage preflight (zero generation)
         shell: bash
+        env:
+          DRIVE_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
           set -euo pipefail
           umask 077
-          echo 'V2_CLOSED_NO_ACTION enabled=false max_new=0 next_new_authorization=0'
-      - name: Preserve encrypted evidence only
-        if: ${{ always() && env.V2_MODE != 'CLOSED' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: v2-execution-${{ github.run_id }}
-          path: ${{ runner.temp }}/v2_execution_encrypted.json
-          if-no-files-found: error
-          retention-days: 7
+          python - <<'PY'
+          import hashlib,io,json,os,pathlib,subprocess,sys,urllib.request,urllib.error,zipfile,time,traceback
+          def masked(x):
+              for k in ('DRIVE_TOKEN','GEMINI_API_KEY'):
+                  if os.environ.get(k):x=x.replace(os.environ[k],'[REDACTED]')
+              return x
+          def need(ok,code):
+              if not ok: raise RuntimeError(code)
+          def sha(b): return hashlib.sha256(b).hexdigest()
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*a,**k):raise RuntimeError('DRIVE_REDIRECT_BLOCKED')
+          fid='1wjaNSOGeIDZVTLtka04bYSDswJGSsyHv'
+          def transfer(method,body=None):
+              need(method=='GET' or (method=='PATCH' and body is not None),'DRIVE_SCOPE')
+              url=('https://www.googleapis.com/drive/v3/files/'+fid+'?alt=media') if method=='GET' else ('https://www.googleapis.com/upload/drive/v3/files/'+fid+'?uploadType=media')
+              headers={'Authorization':'Bearer '+os.environ['DRIVE_TOKEN']}
+              if body is not None: headers['Content-Type']='application/zip'
+              try:
+                  with urllib.request.build_opener(NoRedirect()).open(urllib.request.Request(url,method=method,data=body,headers=headers),timeout=60) as r:
+                      need(r.status==200,'DRIVE_HTTP_STATUS')
+                      raw=r.read(64000001);need(len(raw)<=64000000,'DRIVE_SIZE');return raw
+              except Exception as e:
+                  print(masked(json.dumps({'phase':'DRIVE_'+method,'exception_class':type(e).__name__,'message':str(e),'http_status':getattr(e,'code',None),'stack_trace':traceback.format_exc(),'utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())})),flush=True)
+                  raise
+          pin='340a352920b8540f9166d14928db627bf9aa2a84345ca9c4f8e395a257ee25a4'
+          raw=transfer('GET');need(len(raw)==441817 and sha(raw)==pin,'INPUT_RUNTIME_PIN')
+          names=['APPROVAL.json', 'EXECUTION_PLAN.json', 'EXECUTOR_PINS.json', 'FROZEN.zip', 'PRIOR_LOCKS.json', 'RUNTIME_MANIFEST.json', 'completion_contract.py', 'diagnostics.py', 'package/00_README_KO.md', 'package/01_EVAL_CONTRACT_KO.md', 'package/02_INPUT40_PRIVATE.json', 'package/03_PROVENANCE_PRIVATE.json', 'package/04_SELECTION_AUDIT.json', 'package/05_CHANGE_CONTRACT.json', 'package/06_ORDER_CONTRACT.json', 'package/07_PLAN160_NOT_AUTHORIZED.json', 'package/08_LEDGER160_NOT_AUTHORIZED.json', 'package/09_BLIND_MAPPING_PRIVATE.json', 'package/10_EVALUATOR_INPUT_ONLY.json', 'package/11_API_CONFIG_AND_APPROVAL.json', 'package/12_SOURCE_PINS.json', 'package/13_VALIDATE_OFFLINE.py', 'package/MANIFEST_SHA256.json', 'package/diff/KF_exact.diff', 'package/diff/LB_exact.diff', 'package/prompts/KF_A.txt', 'package/prompts/KF_B.txt', 'package/prompts/LB_A.txt', 'package/prompts/LB_B.txt', 'package/protected_prompts/KB_DIGIT_R2.txt', 'package/protected_prompts/KF_GEMINI_V2_1_RESEARCH_ONLY.txt', 'package/protected_prompts/KF_S_BASELINE.txt', 'package/protected_prompts/KF_S_B_TERMINAL_CANDIDATE.txt', 'package/protected_prompts/LB_B.txt', 'package/protected_prompts/LB_D.txt', 'package/protected_prompts/LB_D2RAN_BASELINE.txt', 'package/protected_prompts/LB_EN_TERMINAL_PRIOR_NOT_SELECTED.txt', 'package/protected_prompts/LB_GEMINI_V2_1_UNTESTED.txt', 'package/protected_prompts/LB_LAO_TERMINAL_CANDIDATE.txt', 'package/protected_prompts/LF_NUM_TRANSFER_DRAFT.txt', 'package/requests/KFS01_A.json', 'package/requests/KFS01_B.json', 'package/requests/KFS02_A.json', 'package/requests/KFS02_B.json', 'package/requests/KFS03_A.json', 'package/requests/KFS03_B.json', 'package/requests/KFS04_A.json', 'package/requests/KFS04_B.json', 'package/requests/KFS05_A.json', 'package/requests/KFS05_B.json', 'package/requests/KFS06_A.json', 'package/requests/KFS06_B.json', 'package/requests/KFS07_A.json', 'package/requests/KFS07_B.json', 'package/requests/KFS08_A.json', 'package/requests/KFS08_B.json', 'package/requests/KFS09_A.json', 'package/requests/KFS09_B.json', 'package/requests/KFS10_A.json', 'package/requests/KFS10_B.json', 'package/requests/KFS11_A.json', 'package/requests/KFS11_B.json', 'package/requests/KFS12_A.json', 'package/requests/KFS12_B.json', 'package/requests/KFS13_A.json', 'package/requests/KFS13_B.json', 'package/requests/KFS14_A.json', 'package/requests/KFS14_B.json', 'package/requests/KFS15_A.json', 'package/requests/KFS15_B.json', 'package/requests/KFS16_A.json', 'package/requests/KFS16_B.json', 'package/requests/KFS17_A.json', 'package/requests/KFS17_B.json', 'package/requests/KFS18_A.json', 'package/requests/KFS18_B.json', 'package/requests/KFS19_A.json', 'package/requests/KFS19_B.json', 'package/requests/KFS20_A.json', 'package/requests/KFS20_B.json', 'package/requests/LBS01_A.json', 'package/requests/LBS01_B.json', 'package/requests/LBS02_A.json', 'package/requests/LBS02_B.json', 'package/requests/LBS03_A.json', 'package/requests/LBS03_B.json', 'package/requests/LBS04_A.json', 'package/requests/LBS04_B.json', 'package/requests/LBS05_A.json', 'package/requests/LBS05_B.json', 'package/requests/LBS06_A.json', 'package/requests/LBS06_B.json', 'package/requests/LBS07_A.json', 'package/requests/LBS07_B.json', 'package/requests/LBS08_A.json', 'package/requests/LBS08_B.json', 'package/requests/LBS09_A.json', 'package/requests/LBS09_B.json', 'package/requests/LBS10_A.json', 'package/requests/LBS10_B.json', 'package/requests/LBS11_A.json', 'package/requests/LBS11_B.json', 'package/requests/LBS12_A.json', 'package/requests/LBS12_B.json', 'package/requests/LBS13_A.json', 'package/requests/LBS13_B.json', 'package/requests/LBS14_A.json', 'package/requests/LBS14_B.json', 'package/requests/LBS15_A.json', 'package/requests/LBS15_B.json', 'package/requests/LBS16_A.json', 'package/requests/LBS16_B.json', 'package/requests/LBS17_A.json', 'package/requests/LBS17_B.json', 'package/requests/LBS18_A.json', 'package/requests/LBS18_B.json', 'package/requests/LBS19_A.json', 'package/requests/LBS19_B.json', 'package/requests/LBS20_A.json', 'package/requests/LBS20_B.json', 'preflight.py', 'protected_pins.json', 'remote_storage_probe.py', 'research_runner.py', 'runner_context.py', 'storage_recovery_reference.py', 'test_integrated_storage.py', 'test_offline.py', 'transport.py', 'validate_package.py', 'wire.py'];names=set(names)
+          dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'kf_lb_style160';dest.mkdir(exist_ok=False)
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              need(len(z.namelist())==len(names) and set(z.namelist())==names and z.testzip() is None,'RUNTIME_ZIP')
+              manifest=json.loads(z.read('RUNTIME_MANIFEST.json'))
+              need(manifest=={n:{'bytes':len(z.read(n)),'sha256':sha(z.read(n))} for n in names-{'RUNTIME_MANIFEST.json'}},'RUNTIME_MANIFEST')
+              for n in names:
+                  (dest/n).parent.mkdir(parents=True,exist_ok=True);(dest/n).write_bytes(z.read(n))
+          child=os.environ.copy();child.pop('DRIVE_TOKEN',None);child['RESULT_DIR']=str(dest/'result')
+          subprocess.run([sys.executable,str(dest/'research_runner.py'),'VALIDATE_ONLY'],cwd=dest,env=child,check=True,timeout=60)
+          # Verify exact file write/read permission without changing its bytes.
+          need(sha(transfer('GET'))==pin,'INPUT_CONCURRENT_CHANGE')
+          transfer('PATCH',raw)
+          need(transfer('GET')==raw,'FREE_DRIVE_READBACK')
+          subprocess.run([sys.executable,str(dest/'test_offline.py')],cwd=dest,env=child,check=True,timeout=300)
+          subprocess.run([sys.executable,'-O',str(dest/'test_offline.py')],cwd=dest,env=child,check=True,timeout=300)
+          subprocess.run([sys.executable,'-B',str(dest/'test_integrated_storage.py')],cwd=dest,env=child,check=True,timeout=300)
+          subprocess.run([sys.executable,'-B','-O',str(dest/'test_integrated_storage.py')],cwd=dest,env=child,check=True,timeout=300)
+          subprocess.run([sys.executable,str(dest/'preflight.py')],cwd=dest,env=child,check=True,timeout=900)
+          print('KF_LB_STYLE160_FREE_PASS API_CALLS=0 DRIVE_READBACK=PASS',flush=True)
+          PY
