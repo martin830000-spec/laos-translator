@@ -1,4 +1,4 @@
-name: Approved frozen LB_C1_C2_INDEPENDENT_AB288
+name: Gemini 3.5 V2 Recovery Controlled TEST
 "on":
   push:
     branches: [research/gemini35-tuning-test]
@@ -9,95 +9,44 @@ concurrency:
   group: gemini35-sft-v2-pilot1-20261116
   cancel-in-progress: false
 jobs:
-  research-screen:
+  v2-recovery:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt == 1 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
     env:
-      C1C2_AB288_EXECUTION_AUTHORIZED: "GEMINI35_LB_C1_C2_INDEPENDENT_AB288_20261201"
-      ENABLE_GENERATION: "true"
+      V2_MODE: "CLOSED"
       ENABLE_TUNING: "false"
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      ENABLE_GENERATION: "false"
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out designated TEST branch
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Existing TEST identity
-        id: auth
+      - name: Authenticate existing TEST identity
+        if: ${{ env.V2_MODE != 'CLOSED' }}
         uses: google-github-actions/auth@v3
         with:
           project_id: gen-lang-client-0422436907
           workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
           service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/cloud-platform
-      - uses: google-github-actions/setup-gcloud@v3
-      - name: Execute approved frozen LB_C1_C2_INDEPENDENT_AB288 research and save evidence
+      - name: Set up existing Google Cloud CLI path
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: google-github-actions/setup-gcloud@v3
+      - name: Execute reviewed bounded TEST mode
         shell: bash
-        env:
-          DRIVE_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
           set -euo pipefail
           umask 077
-          python - <<'PY'
-          import hashlib,io,json,os,pathlib,subprocess,sys,urllib.request,urllib.error,zipfile,time,traceback
-          def masked(x):
-              for k in ('DRIVE_TOKEN','GEMINI_API_KEY'):
-                  if os.environ.get(k):x=x.replace(os.environ[k],'[REDACTED]')
-              return x
-          def need(ok,code):
-              if not ok: raise RuntimeError(code)
-          def sha(b): return hashlib.sha256(b).hexdigest()
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self,*a,**k):raise RuntimeError('DRIVE_REDIRECT_BLOCKED')
-          fid='1gn_fT8nJdTzG2uMrWVnl1FQRyQITPBSK'
-          def transfer(method,body=None):
-              need(method=='GET' or (method=='PATCH' and body is not None),'DRIVE_SCOPE')
-              url=('https://www.googleapis.com/drive/v3/files/'+fid+'?alt=media') if method=='GET' else ('https://www.googleapis.com/upload/drive/v3/files/'+fid+'?uploadType=media')
-              headers={'Authorization':'Bearer '+os.environ['DRIVE_TOKEN']}
-              if body is not None: headers['Content-Type']='application/zip'
-              try:
-                  with urllib.request.build_opener(NoRedirect()).open(urllib.request.Request(url,method=method,data=body,headers=headers),timeout=60) as r:
-                      need(r.status==200,'DRIVE_HTTP_STATUS')
-                      raw=r.read(64000001);need(len(raw)<=64000000,'DRIVE_SIZE');return raw
-              except Exception as e:
-                  print(masked(json.dumps({'phase':'DRIVE_'+method,'exception_class':type(e).__name__,'message':str(e),'http_status':getattr(e,'code',None),'stack_trace':traceback.format_exc(),'utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())})),flush=True)
-                  raise
-          pin='1440a19e649688b1e9195cc12ca7c7e053db41cffea26ee0193929c355fdab48'
-          raw=transfer('GET');need(len(raw)==719978 and sha(raw)==pin,'INPUT_RUNTIME_PIN')
-          names=['APPROVAL.json', 'EXECUTION_PLAN.json', 'EXECUTOR_PINS.json', 'FROZEN.zip', 'PRIOR_LOCKS.json', 'RUNTIME_MANIFEST.json', 'completion_contract.py', 'diagnostics.py', 'package/00_README_KO.md', 'package/01_EVAL_CONTRACT_KO.md', 'package/02_FIXED_FIRST48_PRIVATE.json', 'package/03_PROVENANCE_PRIVATE.json', 'package/04_SELECTION_AUDIT.json', 'package/05_CHANGE_CONTRACT.json', 'package/06_ORDER_CONTRACT.json', 'package/07_PLAN288_NOT_AUTHORIZED.json', 'package/08_LEDGER288_NOT_AUTHORIZED.json', 'package/09_BLIND_MAPPING_PRIVATE.json', 'package/10_EVALUATOR_INPUT_ONLY.json', 'package/11_API_CONFIG_AND_APPROVAL.json', 'package/12_SOURCE_PINS.json', 'package/13_VALIDATE_OFFLINE.py', 'package/MANIFEST_SHA256.json', 'package/prompts/LB_A.txt', 'package/prompts/LB_B.txt', 'package/prompts/LB_C.txt', 'package/protected_prompts/AB288_A.txt', 'package/protected_prompts/AB288_B.txt', 'package/protected_prompts/AB288_C.txt', 'package/protected_prompts/AD160_A.txt', 'package/protected_prompts/AD160_B.txt', 'package/protected_prompts/AD160_C.txt', 'package/protected_prompts/AD160_D.txt', 'package/protected_prompts/KB_DIGIT_R2.txt', 'package/protected_prompts/KF_GEMINI_V2_1_RESEARCH_ONLY.txt', 'package/protected_prompts/KF_S_BASELINE.txt', 'package/protected_prompts/KF_S_B_TERMINAL_CANDIDATE.txt', 'package/protected_prompts/LB_B.txt', 'package/protected_prompts/LB_D.txt', 'package/protected_prompts/LB_D2RAN_BASELINE.txt', 'package/protected_prompts/LB_EN_TERMINAL_PRIOR_NOT_SELECTED.txt', 'package/protected_prompts/LB_GEMINI_V2_1_UNTESTED.txt', 'package/protected_prompts/LB_LAO_TERMINAL_CANDIDATE.txt', 'package/protected_prompts/LF_NUM_TRANSFER_DRAFT.txt', 'package/protected_prompts/STYLE160_KF_LOCALIZED_NOT_ADOPTED.txt', 'package/protected_prompts/STYLE160_LB_LOCALIZED_NOT_ADOPTED.txt', 'package/requests/LBC01_A.json', 'package/requests/LBC01_B.json', 'package/requests/LBC01_C.json', 'package/requests/LBC02_A.json', 'package/requests/LBC02_B.json', 'package/requests/LBC02_C.json', 'package/requests/LBC03_A.json', 'package/requests/LBC03_B.json', 'package/requests/LBC03_C.json', 'package/requests/LBC04_A.json', 'package/requests/LBC04_B.json', 'package/requests/LBC04_C.json', 'package/requests/LBC05_A.json', 'package/requests/LBC05_B.json', 'package/requests/LBC05_C.json', 'package/requests/LBC06_A.json', 'package/requests/LBC06_B.json', 'package/requests/LBC06_C.json', 'package/requests/LBC07_A.json', 'package/requests/LBC07_B.json', 'package/requests/LBC07_C.json', 'package/requests/LBC08_A.json', 'package/requests/LBC08_B.json', 'package/requests/LBC08_C.json', 'package/requests/LBC09_A.json', 'package/requests/LBC09_B.json', 'package/requests/LBC09_C.json', 'package/requests/LBC10_A.json', 'package/requests/LBC10_B.json', 'package/requests/LBC10_C.json', 'package/requests/LBC11_A.json', 'package/requests/LBC11_B.json', 'package/requests/LBC11_C.json', 'package/requests/LBC12_A.json', 'package/requests/LBC12_B.json', 'package/requests/LBC12_C.json', 'package/requests/LBC13_A.json', 'package/requests/LBC13_B.json', 'package/requests/LBC13_C.json', 'package/requests/LBC14_A.json', 'package/requests/LBC14_B.json', 'package/requests/LBC14_C.json', 'package/requests/LBC15_A.json', 'package/requests/LBC15_B.json', 'package/requests/LBC15_C.json', 'package/requests/LBC16_A.json', 'package/requests/LBC16_B.json', 'package/requests/LBC16_C.json', 'package/requests/LBC17_A.json', 'package/requests/LBC17_B.json', 'package/requests/LBC17_C.json', 'package/requests/LBC18_A.json', 'package/requests/LBC18_B.json', 'package/requests/LBC18_C.json', 'package/requests/LBC19_A.json', 'package/requests/LBC19_B.json', 'package/requests/LBC19_C.json', 'package/requests/LBC20_A.json', 'package/requests/LBC20_B.json', 'package/requests/LBC20_C.json', 'package/requests/LBC21_A.json', 'package/requests/LBC21_B.json', 'package/requests/LBC21_C.json', 'package/requests/LBC22_A.json', 'package/requests/LBC22_B.json', 'package/requests/LBC22_C.json', 'package/requests/LBC23_A.json', 'package/requests/LBC23_B.json', 'package/requests/LBC23_C.json', 'package/requests/LBC24_A.json', 'package/requests/LBC24_B.json', 'package/requests/LBC24_C.json', 'package/requests/LBC25_A.json', 'package/requests/LBC25_B.json', 'package/requests/LBC25_C.json', 'package/requests/LBC26_A.json', 'package/requests/LBC26_B.json', 'package/requests/LBC26_C.json', 'package/requests/LBC27_A.json', 'package/requests/LBC27_B.json', 'package/requests/LBC27_C.json', 'package/requests/LBC28_A.json', 'package/requests/LBC28_B.json', 'package/requests/LBC28_C.json', 'package/requests/LBC29_A.json', 'package/requests/LBC29_B.json', 'package/requests/LBC29_C.json', 'package/requests/LBC30_A.json', 'package/requests/LBC30_B.json', 'package/requests/LBC30_C.json', 'package/requests/LBC31_A.json', 'package/requests/LBC31_B.json', 'package/requests/LBC31_C.json', 'package/requests/LBC32_A.json', 'package/requests/LBC32_B.json', 'package/requests/LBC32_C.json', 'package/requests/LBC33_A.json', 'package/requests/LBC33_B.json', 'package/requests/LBC33_C.json', 'package/requests/LBC34_A.json', 'package/requests/LBC34_B.json', 'package/requests/LBC34_C.json', 'package/requests/LBC35_A.json', 'package/requests/LBC35_B.json', 'package/requests/LBC35_C.json', 'package/requests/LBC36_A.json', 'package/requests/LBC36_B.json', 'package/requests/LBC36_C.json', 'package/requests/LBC37_A.json', 'package/requests/LBC37_B.json', 'package/requests/LBC37_C.json', 'package/requests/LBC38_A.json', 'package/requests/LBC38_B.json', 'package/requests/LBC38_C.json', 'package/requests/LBC39_A.json', 'package/requests/LBC39_B.json', 'package/requests/LBC39_C.json', 'package/requests/LBC40_A.json', 'package/requests/LBC40_B.json', 'package/requests/LBC40_C.json', 'package/requests/LBC41_A.json', 'package/requests/LBC41_B.json', 'package/requests/LBC41_C.json', 'package/requests/LBC42_A.json', 'package/requests/LBC42_B.json', 'package/requests/LBC42_C.json', 'package/requests/LBC43_A.json', 'package/requests/LBC43_B.json', 'package/requests/LBC43_C.json', 'package/requests/LBC44_A.json', 'package/requests/LBC44_B.json', 'package/requests/LBC44_C.json', 'package/requests/LBC45_A.json', 'package/requests/LBC45_B.json', 'package/requests/LBC45_C.json', 'package/requests/LBC46_A.json', 'package/requests/LBC46_B.json', 'package/requests/LBC46_C.json', 'package/requests/LBC47_A.json', 'package/requests/LBC47_B.json', 'package/requests/LBC47_C.json', 'package/requests/LBC48_A.json', 'package/requests/LBC48_B.json', 'package/requests/LBC48_C.json', 'preflight.py', 'protected_pins.json', 'remote_storage_probe.py', 'research_runner.py', 'runner_context.py', 'storage_recovery_reference.py', 'test_integrated_storage.py', 'test_offline.py', 'transport.py', 'validate_package.py', 'wire.py'];names=set(names)
-          dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'lb_c1_c2_independent_ab288';dest.mkdir(exist_ok=False)
-          with zipfile.ZipFile(io.BytesIO(raw)) as z:
-              need(len(z.namelist())==len(names) and set(z.namelist())==names and z.testzip() is None,'RUNTIME_ZIP')
-              manifest=json.loads(z.read('RUNTIME_MANIFEST.json'))
-              need(manifest=={n:{'bytes':len(z.read(n)),'sha256':sha(z.read(n))} for n in names-{'RUNTIME_MANIFEST.json'}},'RUNTIME_MANIFEST')
-              for n in names:
-                  (dest/n).parent.mkdir(parents=True,exist_ok=True);(dest/n).write_bytes(z.read(n))
-          child=os.environ.copy();child.pop('DRIVE_TOKEN',None);child['RESULT_DIR']=str(dest/'result')
-          subprocess.run([sys.executable,str(dest/'research_runner.py'),'VALIDATE_ONLY'],cwd=dest,env=child,check=True,timeout=60)
-          p=subprocess.run([sys.executable,str(dest/'research_runner.py'),'RUN'],cwd=dest,env=child,capture_output=True,timeout=3900)
-          print(masked(p.stdout.decode(errors='replace')),flush=True)
-          print(masked(p.stderr.decode(errors='replace')),flush=True)
-          evidence=dest/'result/evidence.zip'
-          need(evidence.is_file(),'EVIDENCE_MISSING')
-          out=evidence.read_bytes();need(len(out)<=64000000,'EVIDENCE_SIZE')
-          with zipfile.ZipFile(io.BytesIO(out)) as z:
-              need(z.testzip() is None and set(z.namelist())=={'REMOTE_REPORT.json','STOP_DIAGNOSTICS.json','STOP_REPORT_KO.md','MASKED_EVENTS.jsonl','MANIFEST_SHA256.json'},'EVIDENCE_ZIP')
-              rb=z.read('REMOTE_REPORT.json')
-              need(json.loads(z.read('MANIFEST_SHA256.json'))=={n:{'bytes':len(z.read(n)),'sha256':sha(z.read(n))} for n in z.namelist() if n!='MANIFEST_SHA256.json'},'EVIDENCE_MANIFEST')
-              report=json.loads(rb)
-              need(report['campaign_id']=='GEMINI35_LB_C1_C2_INDEPENDENT_AB288_20261201' and report['run_id']==os.environ['GITHUB_RUN_ID'],'REPORT_SCOPE')
-              need(type(report['actual_model_posts_new']) is int and 0<=report['actual_model_posts_new']<=288,'MODEL_CAP')
-          need(sha(transfer('GET'))==pin,'OUTPUT_CONCURRENT_CHANGE')
-          transfer('PATCH',out)
-          back=transfer('GET');need(back==out,'OUTPUT_READBACK')
-          print('PRIVATE_LB_C1_C2_INDEPENDENT_AB288_EVIDENCE_SHA256='+sha(back)+' BYTES='+str(len(back)),flush=True)
-          print('LB_C1_C2_INDEPENDENT_AB288_STATUS='+report['status']+' MODEL_POSTS='+str(report['actual_model_posts_new']),flush=True)
-          sys.path.insert(0,str(dest))
-          from completion_contract import verify_completion
-          verify_completion(report,json.loads((dest/'APPROVAL.json').read_text()),json.loads((dest/'EXECUTION_PLAN.json').read_text()),p.returncode)
-          print('COMPLETION_CONTRACT_PASS',flush=True)
-          PY
+          echo 'V2_CLOSED_NO_ACTION enabled=false max_new=0 next_new_authorization=0'
+      - name: Preserve encrypted evidence only
+        if: ${{ always() && env.V2_MODE != 'CLOSED' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: v2-execution-${{ github.run_id }}
+          path: ${{ runner.temp }}/v2_execution_encrypted.json
+          if-no-files-found: error
+          retention-days: 7
