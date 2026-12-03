@@ -1,4 +1,4 @@
-name: Gemini 3.5 V2 Recovery Controlled TEST
+name: Gemini 3.5 AB96 read-only preflight
 "on":
   push:
     branches: [research/gemini35-tuning-test]
@@ -12,41 +12,66 @@ jobs:
   v2-recovery:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt == 1 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
     permissions:
       contents: read
       id-token: write
     env:
-      V2_MODE: "CLOSED"
       ENABLE_TUNING: "false"
       ENABLE_GENERATION: "false"
     steps:
-      - name: Check out designated TEST branch
-        if: ${{ env.V2_MODE != 'CLOSED' }}
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
       - name: Authenticate existing TEST identity
-        if: ${{ env.V2_MODE != 'CLOSED' }}
         uses: google-github-actions/auth@v3
         with:
           project_id: gen-lang-client-0422436907
           workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
           service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
       - name: Set up existing Google Cloud CLI path
-        if: ${{ env.V2_MODE != 'CLOSED' }}
         uses: google-github-actions/setup-gcloud@v3
-      - name: Execute reviewed bounded TEST mode
+      - name: Read-only AB96 campaign inventory
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          echo 'V2_CLOSED_NO_ACTION enabled=false max_new=0 next_new_authorization=0'
-      - name: Preserve encrypted evidence only
-        if: ${{ always() && env.V2_MODE != 'CLOSED' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: v2-execution-${{ github.run_id }}
-          path: ${{ runner.temp }}/v2_execution_encrypted.json
-          if-no-files-found: error
-          retention-days: 7
+          python - <<'PY'
+          import os, json, subprocess, urllib.request, urllib.parse, collections
+          if os.environ["ENABLE_GENERATION"] != "false" or os.environ["ENABLE_TUNING"] != "false":
+              raise RuntimeError("READ_ONLY_REQUIRED")
+          if os.environ["GITHUB_REPOSITORY"] != "martin830000-spec/laos-translator" or os.environ["GITHUB_REF"] != "refs/heads/research/gemini35-tuning-test":
+              raise RuntimeError("TEST_SCOPE_REQUIRED")
+          account = subprocess.check_output(["gcloud", "config", "get-value", "account"], text=True).strip()
+          if account != "lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com":
+              raise RuntimeError("EXISTING_TEST_IDENTITY_REQUIRED")
+          token = subprocess.check_output(["gcloud", "auth", "print-access-token"], text=True).strip()
+          bucket = "ko-lao-gemini35-tuning-460077888071"
+          prefix = "gemini35_lb_clause_span_ab96_20261203_draft/"
+          counts = collections.Counter()
+          total = 0
+          page = None
+          pages = 0
+          while True:
+              q = {"prefix": prefix, "maxResults": "1000", "fields": "items(name,generation,size),nextPageToken"}
+              if page:
+                  q["pageToken"] = page
+              url = "https://storage.googleapis.com/storage/v1/b/" + bucket + "/o?" + urllib.parse.urlencode(q)
+              req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token}, method="GET")
+              with urllib.request.urlopen(req, timeout=30) as response:
+                  if response.status != 200:
+                      raise RuntimeError("INVENTORY_HTTP")
+                  result = json.load(response)
+              pages += 1
+              for item in result.get("items", []):
+                  name = item["name"]
+                  if not name.startswith(prefix):
+                      raise RuntimeError("PREFIX_MISMATCH")
+                  total += 1
+                  tail = name[len(prefix):]
+                  counts["execution" if tail.startswith("execution/") else "free" if tail.startswith("free/") else "other"] += 1
+                  for kind in ("intents/", "raw/", "results/", "APPROVAL.json", "CLAIM.json", "FINAL_STATE.json", "CHECKPOINT_"):
+                      if kind in tail:
+                          counts[kind] += 1
+              page = result.get("nextPageToken")
+              if not page:
+                  break
+          print("AB96_READ_ONLY_INVENTORY", json.dumps({"campaign_prefix": prefix, "pages": pages, "object_count": total, "counts": counts, "model_posts": 0, "writes": 0}, sort_keys=True))
+          PY
