@@ -20,10 +20,10 @@ jobs:
       EXECUTION_MODE: PAID
       ENABLE_GENERATION: "true"
       ENABLE_TUNING: "false"
-      SEGMENT_START: "41"
-      SEGMENT_END: "80"
+      SEGMENT_START: "81"
+      SEGMENT_END: "120"
       FREE_PIN: '{"object":"gemini35_r41_base_core_ab160_20261207_draft/free/FREE_PASS.json","generation":"1796647260221415","bytes":974,"sha256":"1fed14e043d30f872d7fbc51de4949a2fc650f4cd9783391e03785f08a65cd1d"}'
-      PREVIOUS_SEGMENT: '{"object":"gemini35_r41_base_core_ab160_20261207_draft/execution/segments/40.json","generation":"1796647398438250","bytes":873,"sha256":"e4feaeefacb6405894d9fc196753d7cc7e00765c9762fcbe7ecfee3eb6714966"}'
+      PREVIOUS_SEGMENT: '{"object":"gemini35_r41_base_core_ab160_20261207_draft/execution/segments/80.json","generation":"1796647537650855","bytes":874,"sha256":"502f2efb6d171f881148c0d94ff29de7990e23aa7cc830df38a20571689b3501"}'
       INPUT_CIPHER_SHA256: db32741df6bf0e6eb7f261e5b9438ee79023f01e31ef239c16a088cb9d33d4f9
       PACKAGE_SHA256: f70c9ad1599115d9edc50a72785f15f27b1fafa46bc7c834e8841279e30080e6
       RUNTIME_SHA256: ad54ff2149d55a536762438fb1f0ca7f26cf5966ec961defb40d833e7044a927
