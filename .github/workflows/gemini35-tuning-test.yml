@@ -1,4 +1,4 @@
-name: R40 read-only evidence recovery
+name: Gemini 3.5 V2 Recovery Controlled TEST
 "on":
   push:
     branches: [research/gemini35-tuning-test]
@@ -12,98 +12,41 @@ jobs:
   v2-recovery:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt == 1 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
     env:
-      ENABLE_GENERATION: "false"
+      V2_MODE: "CLOSED"
       ENABLE_TUNING: "false"
+      ENABLE_GENERATION: "false"
     steps:
+      - name: Check out designated TEST branch
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Authenticate existing TEST identity
+        if: ${{ env.V2_MODE != 'CLOSED' }}
         uses: google-github-actions/auth@v3
         with:
           project_id: gen-lang-client-0422436907
           workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
           service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/cloud-platform
-      - name: Set up existing Google Cloud CLI
+      - name: Set up existing Google Cloud CLI path
+        if: ${{ env.V2_MODE != 'CLOSED' }}
         uses: google-github-actions/setup-gcloud@v3
-      - name: Recover existing closed evidence using GCS GET only
+      - name: Execute reviewed bounded TEST mode
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          cd "$RUNNER_TEMP"
-          cat > r40-recovery-cert.pem <<'CERT'
-          -----BEGIN CERTIFICATE-----
-          MIIEKzCCApOgAwIBAgIUHy+4qF2eeat4ps1voAv5VITQYWAwDQYJKoZIhvcNAQEL
-          BQAwJTEjMCEGA1UEAwwaUjQwIGV2aWRlbmNlIHJlY292ZXJ5IG9ubHkwHhcNMjYx
-          MjA3MDkyNzU1WhcNMjYxMjEwMDkyNzU1WjAlMSMwIQYDVQQDDBpSNDAgZXZpZGVu
-          Y2UgcmVjb3Zlcnkgb25seTCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB
-          AMVQIsgFpKKK7nUjIM7LoruwhRteJGFUxRcE6WshK2Y7K9omSPgEWyOymhf76n+E
-          XoFGymSqExNZikLpWc7CqlWCePABRcvd78rRsw91REkSszNGHoP8zSW5x8cjnC2l
-          aWeIYYw6Gd/mL/RRLrH8LCJ0A2GK9r16ZYF8+E/b+0oEyT+rlllAZ5wQ+F6Bv9BI
-          O19ScafEfeXNLFFFHPINSmKhG52r02L5WVufQXjntUrkJzxJT2ZMRsTOra9sFmbz
-          jNaPWfKmx5aYZFaxkYYWQeVwbGMYnRCGhoCwBAZtjsuGUPCh2kl7W5XjM2fNkhnR
-          RkLwq7hbRilljm1ycUCEaM1datN9YnzXqGYi4ADMiciQziZlTTx2ZtEUJX7LMCwS
-          xmGiCwCCVfJIxtElag/Jcz6ThrMa5d8OsVag5IvtZQTAIDjYOsqu+CbgulcS+SN4
-          7IP6VQq6vMjkTqQSG8voI+Ov4QNfY0362K5XgFVXgTsFYKzuv0TnhAU/i8kY99Ee
-          eQIDAQABo1MwUTAdBgNVHQ4EFgQU36Yq/EmPho4ZozIOv2OSgBHvg4owHwYDVR0j
-          BBgwFoAU36Yq/EmPho4ZozIOv2OSgBHvg4owDwYDVR0TAQH/BAUwAwEB/zANBgkq
-          hkiG9w0BAQsFAAOCAYEAuJIUHNvgyPfF+mFpFb+9Me9LTQ++o8MY1+ZCBTxPIHxR
-          ZcmIOQpO5cDQINlP+BPcvXpLQ0DfHv0QhofKk7dgk0TbrFq84YIfCZjnxRp7gF+G
-          h9/qgcmEuwZQ9QwoYV4Psy2UYC2/t2NzPYVZZ7Zhz9Ra73V94js2Is0IPGJiq+FS
-          s9Tu8QL5+6ZaZ640Uxey8QNjsylIJ+FxEBEpne5/NsqFTX7KakMY84PgwncOaTzU
-          7vIBmNg1mPGhihSXir7Gf7qa7coQQnnULisAiLUtlIfLkZaBPKI+dztO303DoP/A
-          EMs0pRykTgAyIdgnrl5zQaXXE2f2SvC7UuO8NKD8zM1QcwL/c+xTSteULcC0b6xo
-          1HdpmlW0mA3t1yEH9Om6F+oW6wQ0InlboTZogA9/uWNtSYZYExwSWXgjdyZtl0aq
-          5UAAdp1xXdRRi+dkAoxWo6pZQUwciNEBvgfpbWhatI0+mC1mCJKbTHQR/oJZlMKJ
-          JOiYWZOhY3c2k2/4t21D
-          -----END CERTIFICATE-----
-          CERT
-          python - <<'PY'
-          import os, json, hashlib, base64, urllib.request, urllib.parse, subprocess, zipfile, io
-          root='gemini35_r40_kf_kb_struct_ab192_20261207_draft/execution/'
-          bucket='ko-lao-gemini35-tuning-460077888071'
-          token=subprocess.check_output(['gcloud','auth','print-access-token'],text=True).strip()
-          def get(url):
-              if not url.startswith('https://storage.googleapis.com/storage/v1/b/'+bucket+'/o/'):
-                  raise RuntimeError('read scope')
-              req=urllib.request.Request(url,headers={'Authorization':'Bearer '+token},method='GET')
-              with urllib.request.urlopen(req,timeout=90) as r: return r.read()
-          def read(name):
-              url='https://storage.googleapis.com/storage/v1/b/'+bucket+'/o/'+urllib.parse.quote(name,safe='')
-              meta=json.loads(get(url))
-              generation=str(meta['generation'])
-              body=get(url+'?alt=media&generation='+generation)
-              if len(body)!=int(meta['size']): raise RuntimeError('size mismatch')
-              return body,{'object':name,'generation':generation,'bytes':len(body),'sha256':hashlib.sha256(body).hexdigest()}
-          lock,lp=read(root+'FINAL_STATE.json')
-          s=json.loads(lock)
-          if not (s.get('status')=='CLOSED_LOCKED' and s.get('enabled') is False and s.get('max_new')==s.get('next_new_authorization')==0 and s.get('attempted')==192): raise RuntimeError('lock mismatch')
-          raw,rp=read(root+'backups/47786837408/EVIDENCE.json')
-          j=json.loads(raw)
-          b=base64.b64decode(j['zip_b64'],validate=True)
-          expected='acbf14337913248e3e5ecbf8e7876c279ce2a600cf5afb93abf00744bf37cf45'
-          if hashlib.sha256(b).hexdigest()!=expected or j['sha256']!=expected: raise RuntimeError('zip mismatch')
-          with zipfile.ZipFile(io.BytesIO(b)) as z:
-              if z.testzip() is not None: raise RuntimeError('crc mismatch')
-          receipt={'status':'READ_ONLY_RECOVERY_PASS','model_posts':0,'final_lock':lp,'evidence_object':rp,'evidence_zip_sha256':expected,'evidence_zip_bytes':len(b)}
-          with zipfile.ZipFile('r40-recovery.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
-              z.writestr('evidence.zip',b)
-              z.writestr('FINAL_STATE.json',lock)
-              z.writestr('READBACK_RECEIPT.json',json.dumps(receipt,indent=2))
-          print(json.dumps(receipt,sort_keys=True))
-          PY
-          openssl cms -encrypt -binary -aes256 -in r40-recovery.zip -outform DER -out r40-recovery.p7m r40-recovery-cert.pem
-          rm -f r40-recovery.zip
-          echo R40_READ_ONLY_CMS_READY
-      - name: Preserve CMS encrypted transfer only
+          echo 'V2_CLOSED_NO_ACTION enabled=false max_new=0 next_new_authorization=0'
+      - name: Preserve encrypted evidence only
+        if: ${{ always() && env.V2_MODE != 'CLOSED' }}
         uses: actions/upload-artifact@v4
         with:
-          name: r40-recovery-${{ github.run_id }}
-          path: ${{ runner.temp }}/r40-recovery.p7m
+          name: v2-execution-${{ github.run_id }}
+          path: ${{ runner.temp }}/v2_execution_encrypted.json
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 7
