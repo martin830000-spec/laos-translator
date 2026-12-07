@@ -1,4 +1,4 @@
-name: Gemini 3.5 V2 Recovery Controlled TEST
+name: R41 FREE bootstrap only
 "on":
   push:
     branches: [research/gemini35-tuning-test]
@@ -12,41 +12,121 @@ jobs:
   v2-recovery:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt == 1 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
       id-token: write
     env:
-      V2_MODE: "CLOSED"
-      ENABLE_TUNING: "false"
       ENABLE_GENERATION: "false"
+      ENABLE_TUNING: "false"
     steps:
-      - name: Check out designated TEST branch
-        if: ${{ env.V2_MODE != 'CLOSED' }}
+      - name: Check exact previous TEST commit
         uses: actions/checkout@v7
         with:
+          ref: 5b3adac0575ac7754069056452505bd9775471bb
           persist-credentials: false
       - name: Authenticate existing TEST identity
-        if: ${{ env.V2_MODE != 'CLOSED' }}
         uses: google-github-actions/auth@v3
         with:
           project_id: gen-lang-client-0422436907
           workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
           service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
-      - name: Set up existing Google Cloud CLI path
-        if: ${{ env.V2_MODE != 'CLOSED' }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/cloud-platform
+      - name: Set up existing gcloud
         uses: google-github-actions/setup-gcloud@v3
-      - name: Execute reviewed bounded TEST mode
+      - name: Read exact locks and create private R41 bootstrap only
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          echo 'V2_CLOSED_NO_ACTION enabled=false max_new=0 next_new_authorization=0'
-      - name: Preserve encrypted evidence only
-        if: ${{ always() && env.V2_MODE != 'CLOSED' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: v2-execution-${{ github.run_id }}
-          path: ${{ runner.temp }}/v2_execution_encrypted.json
-          if-no-files-found: error
-          retention-days: 7
+          cd "$RUNNER_TEMP"
+          python - <<'PY'
+          import os,json,hashlib,base64,io,zipfile,urllib.request,urllib.parse,subprocess,concurrent.futures,time
+          BUCKET='ko-lao-gemini35-tuning-460077888071'
+          PREFIX='gemini35_r41_base_core_ab160_20261207_draft/'
+          CAMPAIGN='GEMINI35_R41_BASE_CORE_AB160_20261207_DRAFT'
+          BASE='5b3adac0575ac7754069056452505bd9775471bb'
+          TREE='7ab4be899c0503fba6e976f1cfa9b7689ef75efe'
+          BLOB='4f529097bab1b053a3d8d9fc949d9d088a2137ab'
+          def need(x,m):
+              if not x: raise RuntimeError(m)
+          def canon(x):return json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
+          def sha(x):return hashlib.sha256(x).hexdigest()
+          def git(*args):return subprocess.check_output(['git','-C',os.environ['GITHUB_WORKSPACE'],*args],text=True).strip()
+          need(git('rev-parse','HEAD')==BASE,'BASE_COMMIT')
+          need(git('rev-parse','HEAD^{tree}')==TREE,'BASE_TREE')
+          need(git('rev-parse','HEAD:.github/workflows/gemini35-tuning-test.yml')==BLOB,'BASE_BLOB')
+          def ref(repo,branch):
+              u='https://github.com/martin830000-spec/'+repo+'.git'
+              a=subprocess.check_output(['git','ls-remote',u,'refs/heads/'+branch],text=True).split()
+              need(len(a)==2 and a[1]=='refs/heads/'+branch,'REF_MISSING')
+              return a[0]
+          refs={'main':ref('laos-translator','main'),'wife_main':ref('wife','main'),'test':ref('laos-translator','research/gemini35-tuning-test')}
+          need(refs['test']==os.environ['GITHUB_SHA'],'TEST_HEAD_CHANGED')
+          for state in ('queued','in_progress','waiting','requested','pending'):
+              url='https://api.github.com/repos/martin830000-spec/laos-translator/actions/runs?'+urllib.parse.urlencode({'branch':'research/gemini35-tuning-test','status':state,'per_page':100})
+              req=urllib.request.Request(url,headers={'Authorization':'Bearer '+os.environ['GH_READ_TOKEN'],'Accept':'application/vnd.github+json'})
+              with urllib.request.urlopen(req,timeout=40) as response: a=json.load(response)
+              need(not [x for x in a['workflow_runs'] if str(x['id'])!=os.environ['GITHUB_RUN_ID']],'OTHER_ACTIVE_RUN')
+          token=subprocess.check_output(['gcloud','auth','print-access-token'],text=True).strip()
+          def req(method,url,body=None):
+              need(url.startswith('https://storage.googleapis.com/'),'GCS_HOST')
+              if method=='POST':need(url.startswith('https://storage.googleapis.com/upload/storage/v1/b/'+BUCKET+'/o?') and urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get('ifGenerationMatch')==['0'] and urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get('name',[''])[0].startswith(PREFIX+'bootstrap/'),'CREATE_SCOPE')
+              else:need(method=='GET','METHOD')
+              q=urllib.request.Request(url,data=body,method=method,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+              with urllib.request.urlopen(q,timeout=80) as r:return r.read()
+          def list_objects(query):
+              result={};page=None
+              while True:
+                  q=dict(query,maxResults='1000',fields='items(name,generation,size),nextPageToken')
+                  if page:q['pageToken']=page
+                  o=json.loads(req('GET','https://storage.googleapis.com/storage/v1/b/'+BUCKET+'/o?'+urllib.parse.urlencode(q)))
+                  for x in o.get('items',[]):result[x['name']]=x
+                  page=o.get('nextPageToken')
+                  if not page:return result
+          def read(name,generation=None):
+              u='https://storage.googleapis.com/storage/v1/b/'+BUCKET+'/o/'+urllib.parse.quote(name,safe='')
+              meta=json.loads(req('GET',u));g=str(meta['generation'])
+              if generation is not None:need(g==str(generation),'GEN_CHANGED')
+              b=req('GET',u+'?alt=media&generation='+g)
+              need(len(b)==int(meta['size']),'SIZE_MISMATCH')
+              return b,{'object':name,'generation':g,'bytes':len(b),'sha256':sha(b)}
+          def verify(pin):
+              b,p=read(pin['object'],pin['generation']);need(p==pin,'PIN_CHANGED');return b
+          def put(name,b):
+              u='https://storage.googleapis.com/upload/storage/v1/b/'+BUCKET+'/o?'+urllib.parse.urlencode({'uploadType':'media','ifGenerationMatch':'0','name':name})
+              m=json.loads(req('POST',u,b))
+              out,p=read(name,m['generation']);need(out==b,'READBACK');return p
+          need(not list_objects({'prefix':PREFIX}),'R41_EXISTS_RECONCILE_ONLY')
+          need(not list_objects({'prefix':'GEMINI35_R41_BASE_CORE_AB160'}),'R41_UPPER_EXISTS_RECONCILE_ONLY')
+          r40={'object':'gemini35_r40_kf_kb_struct_ab192_20261207_draft/execution/FINAL_STATE.json','generation':'1796634592478903','bytes':256,'sha256':'cd0ab910df52fe1eb818abd522670627f7642b97203daa06e36f98178c95d14d'}
+          lock=json.loads(verify(r40));need(lock['status']=='CLOSED_LOCKED' and lock['enabled'] is False and lock['max_new']==lock['next_new_authorization']==0,'R40_LOCK')
+          ep={'object':'gemini35_r40_kf_kb_struct_ab192_20261207_draft/execution/backups/47786837408/EVIDENCE.json','generation':'1796634592939220','bytes':488575,'sha256':'3b08ce6dc3ba5eb7cbb7c4a0fcddffb894c8947626a8246428de7598f6ac592b'}
+          b=base64.b64decode(json.loads(verify(ep))['zip_b64'],validate=True)
+          need(sha(b)=='acbf14337913248e3e5ecbf8e7876c279ce2a600cf5afb93abf00744bf37cf45','R40_EVIDENCE')
+          with zipfile.ZipFile(io.BytesIO(b)) as z:old=json.loads(z.read('REMOTE_REPORT.json'))['protected_pins']
+          need(len(old)==293,'R40_PIN_COUNT')
+          pins={p['object']:p for p in old+[r40]}
+          inventory=list_objects({'matchGlob':'**/{FINAL_STATE,COMPLETION_RECEIPT}.json'})
+          need(all(n in inventory for n in pins),'PROTECTED_MISSING')
+          for n in pins:need(str(inventory[n]['generation'])==pins[n]['generation'],'PROTECTED_GEN_CHANGED')
+          def confirm(n):
+              b,p=read(n,inventory[n]['generation'])
+              if n in pins:need(p==pins[n],'PROTECTED_HASH_CHANGED')
+              return p
+          with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:protected=list(pool.map(confirm,sorted(inventory)))
+          need(len(protected)>=294,'PROTECTION_COUNT')
+          print('R41_PROTECTED_READBACK_COUNT',len(protected),flush=True)
+          subprocess.run(['openssl','req','-x509','-newkey','rsa:3072','-nodes','-days','3','-subj','/CN=R41 private input transport','-keyout','r41-input-private.pem','-out','r41-input-cert.pem'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+          from pathlib import Path
+          cert=Path('r41-input-cert.pem').read_text()
+          key_receipt=put(PREFIX+'bootstrap/INPUT_KEY.json',canon({'private_pem':Path('r41-input-private.pem').read_text(),'certificate_pem':cert}))
+          Path('r41-input-private.pem').unlink()
+          report={'campaign':CAMPAIGN,'status':'FREE_BOOTSTRAP_ONLY','model_posts':0,'baseline_commit':BASE,'baseline_tree':TREE,'baseline_blob':BLOB,'refs':refs,'run_id':os.environ['GITHUB_RUN_ID'],'protected':protected,'key_receipt':key_receipt,'approval':{'approved_calls':160,'management_usd':'1.60','model':'gemini-3.5-flash-lite','legs':{'KF':80,'KB':80},'arms':{'A':80,'C':80},'retry':False,'work_quality_evaluation':False,'source':'explicit R41 user authorization 2026-12-07 KST'},'frozen_zip_sha256':'998058df0938df7573b12c60fa4debfb8353172a0c88757339c60d2dd306ec3e'}
+          pin=put(PREFIX+'bootstrap/BOOTSTRAP.json',canon(report))
+          print('R41_BOOTSTRAP_PUBLIC '+json.dumps({'receipt':pin,'protected_count':len(protected),'refs':refs,'baseline_tree':TREE,'certificate_pem':cert,'model_posts':0}),flush=True)
+          PY
