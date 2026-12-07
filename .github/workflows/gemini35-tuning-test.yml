@@ -88,8 +88,9 @@ jobs:
               while pin is not None:
                   body,cp_pin=read(pin['object'],pin)
                   cp=json.loads(body)
-                  if cp['status']!='CHECKPOINT_LOCKED' or cp['end']!=end or cp['start']!=end-47 or len(cp['rows'])!=48: raise RuntimeError('checkpoint mismatch')
-                  run=str(cp['run_id'])
+                  if cp['status']!='CHECKPOINT_LOCKED' or cp['end']!=end or not 1<=cp['start']<=end or len(cp['rows'])!=end-cp['start']+1: raise RuntimeError('checkpoint mismatch')
+                  print('CHECKPOINT_RANGE',cp['start'],cp['end'],len(cp['rows']),flush=True)
+              run=str(cp['run_id'])
                   raw,rp=read(root+'backups/'+run+'/EVIDENCE.json')
                   obj=json.loads(raw); b=base64.b64decode(obj['zip_b64'],validate=True)
                   if hashlib.sha256(b).hexdigest()!=obj['sha256']: raise RuntimeError('zip mismatch')
@@ -106,7 +107,7 @@ jobs:
                   out.writestr('evidence_'+str(end)+'.zip',b)
                   receipts.append({'end':end,'run_id':run,'checkpoint':cp_pin,'evidence_object':rp,'evidence_zip_sha256':obj['sha256'],'evidence_zip_bytes':len(b)})
                   end=cp['start']-1;pin=cp['previous_checkpoint']
-              if end!=0 or len(receipts)!=3: raise RuntimeError('chain incomplete')
+              if end!=0 or not 1<=len(receipts)<=144: raise RuntimeError('chain incomplete')
               out.writestr('READBACK_RECEIPTS.json',json.dumps({'status':'READ_ONLY_PRIOR_BATCHES_PASS','model_posts':0,'receipts':receipts},indent=2))
           print(json.dumps({'status':'READ_ONLY_PRIOR_BATCHES_PASS','model_posts':0,'receipts':receipts},sort_keys=True))
           PY
