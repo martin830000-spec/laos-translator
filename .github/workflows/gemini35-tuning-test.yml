@@ -1,4 +1,4 @@
-name: R41 PAID bounded independent TEST
+name: Gemini 3.5 V2 Recovery Controlled TEST
 "on":
   push:
     branches: [research/gemini35-tuning-test]
@@ -12,84 +12,41 @@ jobs:
   v2-recovery:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt == 1 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
     env:
-      EXECUTION_MODE: PAID
-      ENABLE_GENERATION: "true"
+      V2_MODE: "CLOSED"
       ENABLE_TUNING: "false"
-      SEGMENT_START: "121"
-      SEGMENT_END: "160"
-      FREE_PIN: '{"object":"gemini35_r41_base_core_ab160_20261207_draft/free/FREE_PASS.json","generation":"1796647260221415","bytes":974,"sha256":"1fed14e043d30f872d7fbc51de4949a2fc650f4cd9783391e03785f08a65cd1d"}'
-      PREVIOUS_SEGMENT: '{"object":"gemini35_r41_base_core_ab160_20261207_draft/execution/segments/120.json","generation":"1796647684337060","bytes":878,"sha256":"f7775a72bf5f37f3329a09182a3fca06b8b4dc72fbe562a17117b3fa0d6aac4c"}'
-      INPUT_CIPHER_SHA256: db32741df6bf0e6eb7f261e5b9438ee79023f01e31ef239c16a088cb9d33d4f9
-      PACKAGE_SHA256: f70c9ad1599115d9edc50a72785f15f27b1fafa46bc7c834e8841279e30080e6
-      RUNTIME_SHA256: ad54ff2149d55a536762438fb1f0ca7f26cf5966ec961defb40d833e7044a927
+      ENABLE_GENERATION: "false"
     steps:
+      - name: Check out designated TEST branch
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Authenticate existing TEST identity
+        if: ${{ env.V2_MODE != 'CLOSED' }}
         uses: google-github-actions/auth@v3
         with:
           project_id: gen-lang-client-0422436907
           workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
           service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/cloud-platform
-      - name: Set up existing gcloud
+      - name: Set up existing Google Cloud CLI path
+        if: ${{ env.V2_MODE != 'CLOSED' }}
         uses: google-github-actions/setup-gcloud@v3
-      - name: R41 exact bounded generation with immutable receipts
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - name: Execute reviewed bounded TEST mode
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          mkdir -p "$RUNNER_TEMP/r41"
-          cd "$RUNNER_TEMP/r41"
-          python - <<'R41_LOAD'
-          import os, pathlib, json, hashlib, base64, urllib.request, urllib.parse, subprocess, zipfile
-          ROOT=pathlib.Path.cwd()
-          BUCKET='ko-lao-gemini35-tuning-460077888071'
-          PREFIX='gemini35_r41_base_core_ab160_20261207_draft/'
-          BOOT={'object':PREFIX+'bootstrap/BOOTSTRAP.json','generation':'1796646903493820','bytes':67176,'sha256':'2c4ce758afc4c508d213f31503430967f3b1298fde97c52bb41f5a0427cfab63'}
-          def need(c,m):
-              if not c:raise RuntimeError(m)
-          def sha(b):return hashlib.sha256(b).hexdigest()
-          token=subprocess.check_output(['gcloud','auth','print-access-token'],text=True).strip()
-          def verify(p):
-              n=p['object'];need(n.startswith(PREFIX),'READ_SCOPE')
-              u='https://storage.googleapis.com/storage/v1/b/'+BUCKET+'/o/'+urllib.parse.quote(n,safe='')
-              def get(url):
-                  q=urllib.request.Request(url,headers={'Authorization':'Bearer '+token},method='GET')
-                  with urllib.request.urlopen(q,timeout=80) as r:return r.read()
-              m=json.loads(get(u));need(str(m['generation'])==p['generation'] and int(m['size'])==p['bytes'],'PIN_METADATA')
-              b=get(u+'?alt=media&generation='+p['generation']);need(len(b)==p['bytes'] and sha(b)==p['sha256'],'PIN_BYTES');return b
-          boot=json.loads(verify(BOOT));need(boot['model_posts']==0,'BOOTSTRAP_MODE')
-          free=json.loads(verify(json.loads(os.environ['FREE_PIN'])));need(free['status']=='FREE_PASS' and free['model_posts']==0 and free['runtime_sha256']==os.environ['RUNTIME_SHA256'],'FREE_PASS')
-          o=json.loads(verify(free['cipher_receipt']))
-          cipher=base64.b64decode(o['cipher_b64'],validate=True)
-          need(sha(cipher)==o['cipher_sha256']==os.environ['INPUT_CIPHER_SHA256'],'CIPHER_SHA')
-          (ROOT/'input.p7m').write_bytes(cipher)
-          key=ROOT/'input_private.pem'
-          try:
-              key.write_text(json.loads(verify(boot['key_receipt']))['private_pem'])
-              subprocess.run(['openssl','cms','-decrypt','-binary','-inform','DER','-in','input.p7m','-inkey',str(key),'-out','package.zip'],check=True)
-          finally:key.unlink(missing_ok=True)
-          need(sha((ROOT/'package.zip').read_bytes())==o['package_sha256']==os.environ['PACKAGE_SHA256'],'PACKAGE_SHA')
-          with zipfile.ZipFile('package.zip') as z:
-              need(z.testzip() is None,'PACKAGE_CRC');m=json.loads(z.read('PACKAGE_MANIFEST.json'))
-              need(set(m)=={'runner.py','test_runner.py','recovery_cert.pem','frozen.zip'} and set(z.namelist())==set(m)|{'PACKAGE_MANIFEST.json'},'PACKAGE_FILES')
-              for n,p in m.items():
-                  b=z.read(n);need(len(b)==p['bytes'] and sha(b)==p['sha256'],'PACKAGE_MEMBER')
-              z.extractall(ROOT)
-          need(sha((ROOT/'runner.py').read_bytes())==os.environ['RUNTIME_SHA256'],'RUNNER_SHA')
-          R41_LOAD
-          python -B -O runner.py
-      - name: Preserve CMS encrypted evidence only
+          echo 'V2_CLOSED_NO_ACTION enabled=false max_new=0 next_new_authorization=0'
+      - name: Preserve encrypted evidence only
+        if: ${{ always() && env.V2_MODE != 'CLOSED' }}
         uses: actions/upload-artifact@v4
         with:
-          name: r41-evidence-${{ github.run_id }}
-          path: ${{ runner.temp }}/r41-evidence.p7m
+          name: v2-execution-${{ github.run_id }}
+          path: ${{ runner.temp }}/v2_execution_encrypted.json
           if-no-files-found: error
           retention-days: 7
