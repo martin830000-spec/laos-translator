@@ -90,7 +90,7 @@ jobs:
                   cp=json.loads(body)
                   if cp['status']!='CHECKPOINT_LOCKED' or cp['end']!=end or not 1<=cp['start']<=end or len(cp['rows'])!=end-cp['start']+1: raise RuntimeError('checkpoint mismatch')
                   print('CHECKPOINT_RANGE',cp['start'],cp['end'],len(cp['rows']),flush=True)
-              run=str(cp['run_id'])
+                  run=str(cp['run_id'])
                   raw,rp=read(root+'backups/'+run+'/EVIDENCE.json')
                   obj=json.loads(raw); b=base64.b64decode(obj['zip_b64'],validate=True)
                   if hashlib.sha256(b).hexdigest()!=obj['sha256']: raise RuntimeError('zip mismatch')
