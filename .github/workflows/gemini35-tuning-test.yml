@@ -1,4 +1,4 @@
-name: R40 read-only prior-batch recovery
+name: Gemini 3.5 V2 Recovery Controlled TEST
 "on":
   push:
     branches: [research/gemini35-tuning-test]
@@ -12,112 +12,41 @@ jobs:
   v2-recovery:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt == 1 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
     env:
-      ENABLE_GENERATION: "false"
+      V2_MODE: "CLOSED"
       ENABLE_TUNING: "false"
+      ENABLE_GENERATION: "false"
     steps:
+      - name: Check out designated TEST branch
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Authenticate existing TEST identity
+        if: ${{ env.V2_MODE != 'CLOSED' }}
         uses: google-github-actions/auth@v3
         with:
           project_id: gen-lang-client-0422436907
           workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
           service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/cloud-platform
-      - name: Set up existing Google Cloud CLI
+      - name: Set up existing Google Cloud CLI path
+        if: ${{ env.V2_MODE != 'CLOSED' }}
         uses: google-github-actions/setup-gcloud@v3
-      - name: Recover existing closed evidence using GCS GET only
+      - name: Execute reviewed bounded TEST mode
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          cd "$RUNNER_TEMP"
-          cat > r40-recovery-cert.pem <<'CERT'
-          -----BEGIN CERTIFICATE-----
-          MIIEKzCCApOgAwIBAgIUHy+4qF2eeat4ps1voAv5VITQYWAwDQYJKoZIhvcNAQEL
-          BQAwJTEjMCEGA1UEAwwaUjQwIGV2aWRlbmNlIHJlY292ZXJ5IG9ubHkwHhcNMjYx
-          MjA3MDkyNzU1WhcNMjYxMjEwMDkyNzU1WjAlMSMwIQYDVQQDDBpSNDAgZXZpZGVu
-          Y2UgcmVjb3Zlcnkgb25seTCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB
-          AMVQIsgFpKKK7nUjIM7LoruwhRteJGFUxRcE6WshK2Y7K9omSPgEWyOymhf76n+E
-          XoFGymSqExNZikLpWc7CqlWCePABRcvd78rRsw91REkSszNGHoP8zSW5x8cjnC2l
-          aWeIYYw6Gd/mL/RRLrH8LCJ0A2GK9r16ZYF8+E/b+0oEyT+rlllAZ5wQ+F6Bv9BI
-          O19ScafEfeXNLFFFHPINSmKhG52r02L5WVufQXjntUrkJzxJT2ZMRsTOra9sFmbz
-          jNaPWfKmx5aYZFaxkYYWQeVwbGMYnRCGhoCwBAZtjsuGUPCh2kl7W5XjM2fNkhnR
-          RkLwq7hbRilljm1ycUCEaM1datN9YnzXqGYi4ADMiciQziZlTTx2ZtEUJX7LMCwS
-          xmGiCwCCVfJIxtElag/Jcz6ThrMa5d8OsVag5IvtZQTAIDjYOsqu+CbgulcS+SN4
-          7IP6VQq6vMjkTqQSG8voI+Ov4QNfY0362K5XgFVXgTsFYKzuv0TnhAU/i8kY99Ee
-          eQIDAQABo1MwUTAdBgNVHQ4EFgQU36Yq/EmPho4ZozIOv2OSgBHvg4owHwYDVR0j
-          BBgwFoAU36Yq/EmPho4ZozIOv2OSgBHvg4owDwYDVR0TAQH/BAUwAwEB/zANBgkq
-          hkiG9w0BAQsFAAOCAYEAuJIUHNvgyPfF+mFpFb+9Me9LTQ++o8MY1+ZCBTxPIHxR
-          ZcmIOQpO5cDQINlP+BPcvXpLQ0DfHv0QhofKk7dgk0TbrFq84YIfCZjnxRp7gF+G
-          h9/qgcmEuwZQ9QwoYV4Psy2UYC2/t2NzPYVZZ7Zhz9Ra73V94js2Is0IPGJiq+FS
-          s9Tu8QL5+6ZaZ640Uxey8QNjsylIJ+FxEBEpne5/NsqFTX7KakMY84PgwncOaTzU
-          7vIBmNg1mPGhihSXir7Gf7qa7coQQnnULisAiLUtlIfLkZaBPKI+dztO303DoP/A
-          EMs0pRykTgAyIdgnrl5zQaXXE2f2SvC7UuO8NKD8zM1QcwL/c+xTSteULcC0b6xo
-          1HdpmlW0mA3t1yEH9Om6F+oW6wQ0InlboTZogA9/uWNtSYZYExwSWXgjdyZtl0aq
-          5UAAdp1xXdRRi+dkAoxWo6pZQUwciNEBvgfpbWhatI0+mC1mCJKbTHQR/oJZlMKJ
-          JOiYWZOhY3c2k2/4t21D
-          -----END CERTIFICATE-----
-          CERT
-          python - <<'PY'
-          import json, hashlib, base64, urllib.request, urllib.parse, subprocess, zipfile, io
-          root='gemini35_r40_kf_kb_struct_ab192_20261207_draft/execution/'
-          bucket='ko-lao-gemini35-tuning-460077888071'
-          token=subprocess.check_output(['gcloud','auth','print-access-token'],text=True).strip()
-          def get(url):
-              if not url.startswith('https://storage.googleapis.com/storage/v1/b/'+bucket+'/o/'): raise RuntimeError('read scope')
-              req=urllib.request.Request(url,headers={'Authorization':'Bearer '+token},method='GET')
-              with urllib.request.urlopen(req,timeout=90) as r: return r.read()
-          def read(name, expected=None):
-              if not name.startswith(root): raise RuntimeError('object scope')
-              url='https://storage.googleapis.com/storage/v1/b/'+bucket+'/o/'+urllib.parse.quote(name,safe='')
-              meta=json.loads(get(url))
-              generation=str(meta['generation'])
-              body=get(url+'?alt=media&generation='+generation)
-              if len(body)!=int(meta['size']): raise RuntimeError('size mismatch')
-              pin={'object':name,'generation':generation,'bytes':len(body),'sha256':hashlib.sha256(body).hexdigest()}
-              if expected is not None and pin!=expected: raise RuntimeError('pin mismatch')
-              return body,pin
-          pin={'bytes':918501,'generation':'1796634434067041','object':root+'checkpoints/144.json','sha256':'62b41c295e3008c18407221d03ce93e545cb885d08a5aecb7afe910f7ba5f8fb'}
-          end=144; receipts=[]
-          with zipfile.ZipFile('r40-recovery.zip','w',compression=zipfile.ZIP_DEFLATED) as out:
-              while pin is not None:
-                  body,cp_pin=read(pin['object'],pin)
-                  cp=json.loads(body)
-                  if cp['status']!='CHECKPOINT_LOCKED' or cp['end']!=end or not 1<=cp['start']<=end or len(cp['rows'])!=end-cp['start']+1: raise RuntimeError('checkpoint mismatch')
-                  print('CHECKPOINT_RANGE',cp['start'],cp['end'],len(cp['rows']),flush=True)
-                  run=str(cp['run_id'])
-                  raw,rp=read(root+'backups/'+run+'/EVIDENCE.json')
-                  obj=json.loads(raw); b=base64.b64decode(obj['zip_b64'],validate=True)
-                  if hashlib.sha256(b).hexdigest()!=obj['sha256']: raise RuntimeError('zip mismatch')
-                  with zipfile.ZipFile(io.BytesIO(b)) as z:
-                      if z.testzip() is not None: raise RuntimeError('crc mismatch')
-                      m=json.loads(z.read('MANIFEST_SHA256.json'))
-                      if set(m)!=set(z.namelist())-{'MANIFEST_SHA256.json'}: raise RuntimeError('manifest set')
-                      for n,v in m.items():
-                          data=z.read(n)
-                          if len(data)!=v['bytes'] or hashlib.sha256(data).hexdigest()!=v['sha256']: raise RuntimeError('manifest member')
-                      report=json.loads(z.read('REMOTE_REPORT.json'))
-                      if report['records']!=cp['rows'] or report['checkpoint']!=cp_pin: raise RuntimeError('checkpoint and report differ')
-                  out.writestr('checkpoint_'+str(end)+'.json',body)
-                  out.writestr('evidence_'+str(end)+'.zip',b)
-                  receipts.append({'end':end,'run_id':run,'checkpoint':cp_pin,'evidence_object':rp,'evidence_zip_sha256':obj['sha256'],'evidence_zip_bytes':len(b)})
-                  end=cp['start']-1;pin=cp['previous_checkpoint']
-              if end!=0 or not 1<=len(receipts)<=144: raise RuntimeError('chain incomplete')
-              out.writestr('READBACK_RECEIPTS.json',json.dumps({'status':'READ_ONLY_PRIOR_BATCHES_PASS','model_posts':0,'receipts':receipts},indent=2))
-          print(json.dumps({'status':'READ_ONLY_PRIOR_BATCHES_PASS','model_posts':0,'receipts':receipts},sort_keys=True))
-          PY
-          openssl cms -encrypt -binary -aes256 -in r40-recovery.zip -outform DER -out r40-recovery.p7m r40-recovery-cert.pem
-          rm -f r40-recovery.zip
-          echo R40_READ_ONLY_CMS_READY
-      - name: Preserve CMS encrypted transfer only
+          echo 'V2_CLOSED_NO_ACTION enabled=false max_new=0 next_new_authorization=0'
+      - name: Preserve encrypted evidence only
+        if: ${{ always() && env.V2_MODE != 'CLOSED' }}
         uses: actions/upload-artifact@v4
         with:
-          name: r40-recovery-${{ github.run_id }}
-          path: ${{ runner.temp }}/r40-recovery.p7m
+          name: v2-execution-${{ github.run_id }}
+          path: ${{ runner.temp }}/v2_execution_encrypted.json
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 7
