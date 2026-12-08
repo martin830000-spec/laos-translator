@@ -1,109 +1,52 @@
-name: R44 existing TEST S4 private Drive
-'on':
+name: Gemini 3.5 V2 Recovery Controlled TEST
+"on":
   push:
-    branches:
-    - research/gemini35-tuning-test
-    paths:
-    - .github/workflows/gemini35-tuning-test.yml
+    branches: [research/gemini35-tuning-test]
+    paths: [.github/workflows/gemini35-tuning-test.yml]
 permissions:
   contents: read
 concurrency:
   group: gemini35-sft-v2-pilot1-20261116
   cancel-in-progress: false
 jobs:
-  r44:
+  v2-recovery:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt == 1 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
     env:
-      EXECUTION_MODE: PAID
-      ENABLE_GENERATION: 'true'
-      ENABLE_TUNING: 'false'
-      INPUT_ID: 1gD_nN6pCfEDR6RGndUm-BHxBr_S62SxC
-      OUTPUT_ID: 1OmOVkLKu-HfSPxG2wvzKwDSV9eTudE2h
-      OUTPUT_SENTINEL_SHA: d122ffc6b798e049b5f06127ca0dcb5d1c68a8a7fc5696410fb7a835dfc7e1e6
-      PACKAGE_SHA256: ba9640f5f6098898f52012618864d3e0948b428fdccf382f78c1d76bb3176f34
-      PACKAGE_BYTES: '232085'
-      RUNTIME_SHA256: 0529efd04cbfb51aab639ae6c2133bacb31d7f55a577881e1ddbd32ad9236158
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      BOOT_PIN: '{"bytes": 68067, "generation": "1796714178900625", "object": "gemini35_r44_kf_a_e_frame_ab144_20261208_draft/bootstrap/BOOTSTRAP.json", "sha256": "bff6a17ba7bffcdece74e8705958849a8ddd2633f706b9abc334482a58bcfcfa"}'
-      FREE_PIN: '{"bytes": 951, "generation": "1796714184639443", "object": "gemini35_r44_kf_a_e_frame_ab144_20261208_draft/free/FREE_PASS.json", "sha256": "3e68a5b67e46f67a0e4c94d659ab1b65e6ace3dddb34865a9c44befeaf69137d"}'
-      PREVIOUS_SEGMENT: '{"bytes": 887, "generation": "1796714591521369", "object": "gemini35_r44_kf_a_e_frame_ab144_20261208_draft/execution/segments/108.json", "sha256": "79b63e915943b563635963b35682438156c20450d1ef92ccfa66911925ee4aa8"}'
-      SEGMENT_START: '109'
-      SEGMENT_END: '144'
+      V2_MODE: "CLOSED"
+      ENABLE_TUNING: "false"
+      ENABLE_GENERATION: "false"
     steps:
-    - uses: actions/checkout@v7
-      with:
-        persist-credentials: false
-    - name: Existing TEST identity
-      id: auth
-      uses: google-github-actions/auth@v3
-      with:
-        project_id: gen-lang-client-0422436907
-        workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
-        service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
-        token_format: access_token
-        access_token_scopes: https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/cloud-platform
-    - uses: google-github-actions/setup-gcloud@v3
-    - name: Pinned private runtime and private evidence
-      shell: bash
-      env:
-        DRIVE_TOKEN: ${{ steps.auth.outputs.access_token }}
-      run: |
-        set -euo pipefail
-        umask 077
-        python - <<'PY'
-        """Existing authenticated private Drive transfer; IDs and hashes supplied by workflow."""
-        import hashlib,io,json,os,pathlib,subprocess,sys,urllib.request,urllib.error,zipfile
-        def need(v,c):
-         if not v:raise RuntimeError(c)
-        def sha(b):return hashlib.sha256(b).hexdigest()
-        def canon(x):return json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
-        INPUT=os.environ['INPUT_ID'];OUTPUT=os.environ['OUTPUT_ID']
-        class NoRedirect(urllib.request.HTTPRedirectHandler):
-         def redirect_request(self,*a,**k):raise RuntimeError('DRIVE_REDIRECT_BLOCKED')
-        def transfer(method,id,body=None):
-         need(id in (INPUT,OUTPUT),'DRIVE_FILE_SCOPE')
-         need(method=='GET' or method=='PATCH' and id==OUTPUT and body is not None,'DRIVE_WRITE_SCOPE')
-         url='https://www.googleapis.com/drive/v3/files/'+id+'?alt=media' if method=='GET' else 'https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=media'
-         headers={'Authorization':'Bearer '+os.environ['DRIVE_TOKEN']}
-         if body is not None:headers['Content-Type']='application/zip'
-         try:
-          with urllib.request.build_opener(NoRedirect()).open(urllib.request.Request(url,method=method,data=body,headers=headers),timeout=90) as r:
-           need(r.status==200,'DRIVE_STATUS');b=r.read(64000001);need(len(b)<=64000000,'DRIVE_SIZE');return b
-         except urllib.error.HTTPError as e:raise RuntimeError('DRIVE_HTTP_'+str(e.code)) from None
-        sentinel=transfer('GET',OUTPUT);need(sha(sentinel)==os.environ['OUTPUT_SENTINEL_SHA'],'OUTPUT_PRECONDITION')
-        raw=transfer('GET',INPUT);need(sha(raw)==os.environ['PACKAGE_SHA256'] and len(raw)==int(os.environ['PACKAGE_BYTES']),'PRIVATE_RUNTIME_PIN')
-        dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'r44-existing-runtime';dest.mkdir(exist_ok=False)
-        with zipfile.ZipFile(io.BytesIO(raw)) as z:
-         need(z.testzip() is None,'RUNTIME_CRC');m=json.loads(z.read('PACKAGE_MANIFEST.json'))
-         need(set(z.namelist())==set(m)|{'PACKAGE_MANIFEST.json'} and len(z.namelist())==len(set(z.namelist())),'RUNTIME_MEMBERS')
-         for n,p in m.items():
-          need('/' not in n and '\\' not in n and n not in ('..','.'),'RUNTIME_PATH');b=z.read(n);need(len(b)==p['bytes'] and sha(b)==p['sha256'],'MEMBER_PIN');(dest/n).write_bytes(b)
-        need(sha((dest/'runner.py').read_bytes())==os.environ['RUNTIME_SHA256'],'RUNNER_PIN')
-        need(sha((dest/'frozen.zip').read_bytes())=='7e12e89ad317585a8b5751f1a08fc0a913e2ac227aba39ed1faf3698dd83de0d','FROZEN_PIN')
-        child=os.environ.copy();child.pop('DRIVE_TOKEN',None)
-        p=subprocess.run([sys.executable,str(dest/'runner.py')],cwd=dest,env=child,capture_output=True,timeout=1800)
-        files={'EXECUTOR_STDOUT.txt':p.stdout,'EXECUTOR_STDERR.txt':p.stderr}
-        if (dest/'result.zip').is_file():
-         with zipfile.ZipFile(dest/'result.zip') as z:
-          need(z.testzip() is None,'RESULT_CRC');mm=json.loads(z.read('MANIFEST_SHA256.json'))
-          for n,v in mm.items():
-           b=z.read(n);need(len(b)==v['bytes'] and sha(b)==v['sha256'],'RESULT_PIN');files[n]=b
-        public=None
-        for line in p.stdout.decode('utf-8','replace').splitlines():
-         if line.startswith(('R44_FREE_PASS ','R44_PUBLIC_RESULT ')):public=json.loads(line.split(' ',1)[1])
-        files['PUBLIC_RESULT.json']=canon({'run_id':os.environ['GITHUB_RUN_ID'],'returncode':p.returncode,'result':public})
-        manifest={n:{'bytes':len(b),'sha256':sha(b)} for n,b in files.items()};files['MANIFEST_SHA256.json']=canon(manifest)
-        out=io.BytesIO()
-        with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED) as z:
-         for n,b in files.items():z.writestr(n,b)
-        b=out.getvalue();need(sha(transfer('GET',OUTPUT))==os.environ['OUTPUT_SENTINEL_SHA'],'OUTPUT_CONCURRENT_CHANGE')
-        transfer('PATCH',OUTPUT,b);need(transfer('GET',OUTPUT)==b,'DRIVE_RESULT_READBACK')
-        print(json.dumps({'private_evidence_bytes':len(b),'private_evidence_sha256':sha(b),'returncode':p.returncode,'public_result':public}),flush=True)
-        need(p.returncode==0 and public is not None,'EXECUTOR_DID_NOT_COMPLETE')
-
-        PY
+      - name: Check out designated TEST branch
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Authenticate existing TEST identity
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: gen-lang-client-0422436907
+          workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
+          service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
+      - name: Set up existing Google Cloud CLI path
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: google-github-actions/setup-gcloud@v3
+      - name: Execute reviewed bounded TEST mode
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          echo 'V2_CLOSED_NO_ACTION enabled=false max_new=0 next_new_authorization=0'
+      - name: Preserve encrypted evidence only
+        if: ${{ always() && env.V2_MODE != 'CLOSED' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: v2-execution-${{ github.run_id }}
+          path: ${{ runner.temp }}/v2_execution_encrypted.json
+          if-no-files-found: error
+          retention-days: 7
