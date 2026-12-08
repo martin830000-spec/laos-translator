@@ -1,4 +1,4 @@
-name: R42 read-only existing TEST identity diagnostic
+name: Gemini 3.5 V2 Recovery Controlled TEST
 "on":
   push:
     branches: [research/gemini35-tuning-test]
@@ -9,59 +9,44 @@ concurrency:
   group: gemini35-sft-v2-pilot1-20261116
   cancel-in-progress: false
 jobs:
-  readonly-diagnostic:
+  v2-recovery:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt == 1 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
     env:
-      ENABLE_GENERATION: "false"
+      V2_MODE: "CLOSED"
       ENABLE_TUNING: "false"
+      ENABLE_GENERATION: "false"
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out designated TEST branch
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Authenticate existing TEST identity
+        if: ${{ env.V2_MODE != 'CLOSED' }}
         uses: google-github-actions/auth@v3
         with:
           project_id: gen-lang-client-0422436907
           workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
           service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
-      - uses: google-github-actions/setup-gcloud@v3
-      - name: Read R42 namespace and protected-object inventory only
+      - name: Set up existing Google Cloud CLI path
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: google-github-actions/setup-gcloud@v3
+      - name: Execute reviewed bounded TEST mode
         shell: bash
         run: |
           set -euo pipefail
-          python - <<'PY'
-          import json, subprocess, urllib.parse, urllib.request
-          bucket = 'ko-lao-gemini35-tuning-460077888071'
-          prefix = 'gemini35_r42_kf_c_generalization_ab160_20261207_draft/'
-          token = subprocess.check_output(['gcloud', 'auth', 'print-access-token'], text=True).strip()
-          def inventory(query):
-              result = []
-              page = None
-              while True:
-                  params = dict(query, maxResults='1000', fields='items(name,generation,size),nextPageToken')
-                  if page: params['pageToken'] = page
-                  url = 'https://storage.googleapis.com/storage/v1/b/' + bucket + '/o?' + urllib.parse.urlencode(params)
-                  request = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + token}, method='GET')
-                  with urllib.request.urlopen(request, timeout=60) as response:
-                      data = json.load(response)
-                  result.extend(data.get('items', []))
-                  page = data.get('nextPageToken')
-                  if not page: return result
-          campaign = inventory({'prefix': prefix})
-          protected = inventory({'matchGlob': '**/{FINAL_STATE,COMPLETION_RECEIPT}.json'})
-          print('R42_READONLY_DIAGNOSTIC=' + json.dumps({
-              'r42_objects': len(campaign),
-              'r42_intents': sum(x['name'].endswith('/intent.json') for x in campaign),
-              'r42_raw': sum(x['name'].endswith('/raw.json') for x in campaign),
-              'r42_results': sum(x['name'].endswith('/result.json') for x in campaign),
-              'r42_final_state_objects': sum(x['name'].endswith('/FINAL_STATE.json') for x in campaign),
-              'protected_objects': sum(not x['name'].startswith(prefix) for x in protected),
-              'model_posts': 0,
-              'gcs_writes': 0
-          }, sort_keys=True))
-          PY
+          umask 077
+          echo 'V2_CLOSED_NO_ACTION enabled=false max_new=0 next_new_authorization=0'
+      - name: Preserve encrypted evidence only
+        if: ${{ always() && env.V2_MODE != 'CLOSED' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: v2-execution-${{ github.run_id }}
+          path: ${{ runner.temp }}/v2_execution_encrypted.json
+          if-no-files-found: error
+          retention-days: 7
