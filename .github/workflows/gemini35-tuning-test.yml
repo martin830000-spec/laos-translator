@@ -1,4 +1,4 @@
-name: R49 existing TEST S4 private Drive
+name: R49 existing TEST ARCHIVE private Drive
 'on':
   push:
     branches:
@@ -19,21 +19,15 @@ jobs:
       contents: read
       id-token: write
     env:
-      EXECUTION_MODE: PAID
-      ENABLE_GENERATION: 'true'
+      EXECUTION_MODE: FREE
+      ENABLE_GENERATION: 'false'
       ENABLE_TUNING: 'false'
-      INPUT_ID: 1V0q1YFDRemvurOo29HVsj7I0EMM7L9RD
-      OUTPUT_ID: 1RZtCo49G0ic82uma2XUkv4B3BL-RWGTq
-      OUTPUT_SENTINEL_SHA: 2485719ff714188d58760f9f5e338b649f4019da85231493bc3736ea39c89cb1
-      PACKAGE_SHA256: ca44bbc614c0efc3b9a6029adaa0ff4a070b59b60e36bf15a9d46871cb88c2f9
-      PACKAGE_BYTES: '145517'
-      RUNTIME_SHA256: c2e6736aefcb5a0102854c6db1b1dea5149ca62b2ae4511201f807efe11783bb
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      BOOT_PIN: '{"bytes": 96809, "generation": "1796779043835285", "object": "gemini35_r49_kf_validity_local_ab64_20261209_draft/bootstrap/BOOTSTRAP.json", "sha256": "31ac20536b259529aa3beeeb1eaa367cb9f6304e36205c2d678a6268115136f1"}'
-      FREE_PIN: '{"bytes": 1432, "generation": "1796779056412780", "object": "gemini35_r49_kf_validity_local_ab64_20261209_draft/free/FREE_PASS.json", "sha256": "341ebfe6ac3d1fb7e9f072a3a192f8efd8b4a0b95f9bdd538916bc2acc29386d"}'
-      PREVIOUS_SEGMENT: '{"bytes": 937, "generation": "1796779539468735", "object": "gemini35_r49_kf_validity_local_ab64_20261209_draft/execution/segments/48.json", "sha256": "2adf4281efab491bbb1706145e281d2350b559209eeb86e6910fbf54c2e0f580"}'
-      SEGMENT_START: '49'
-      SEGMENT_END: '64'
+      INPUT_ID: 12I9z-EFDiSJ4npW6oodumb3qSzogg009
+      OUTPUT_ID: 1JV2F9DMAphkZkwHIZXX5s0Cy2MkJCBhV
+      OUTPUT_SENTINEL_SHA: 8e1273d462211dabfc62f693d072e590af7a2b7f86fb0be6c36e097a01a42292
+      PACKAGE_SHA256: 3e1a26b676e765cbc412cea0267d9ccfd1da7b75930a403889b6f8af9ff2332a
+      PACKAGE_BYTES: '104181'
+      RUNTIME_SHA256: c130dd2fc88c5c534f23dccaa0fe0bf74db79745d23ca6176068408409399ab8
     steps:
     - uses: actions/checkout@v7
       with:
