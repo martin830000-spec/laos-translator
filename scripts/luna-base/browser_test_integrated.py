@@ -133,7 +133,11 @@ with sync_playwright() as p:
  assert len(r52calls)==4 and r52calls[3]['contents'][0]['parts'][0]['text']=='오늘은 집에서 쉴게.'
  assert all(x['generationConfig']['thinkingConfig']['thinkingLevel']=='MINIMAL' for x in r52calls)
  assert all(len(x['contents'])==1 and len(x['contents'][0]['parts'])==1 for x in r52calls)
- page.wait_for_function("JSON.parse(localStorage.getItem('ko_lao_test_ab_log_v1')||'[]').filter(x=>x.engineVersion==='G35_R52').length===2",timeout=10000)
+ try:
+  page.wait_for_function("JSON.parse(localStorage.getItem('ko_lao_test_ab_log_v1')||'[]').filter(x=>x.engineVersion==='G35_R52' && x.backReturnedModel==='gemini-3.5-flash-lite').length===2",timeout=10000)
+ except Exception:
+  print('R52 local audit debug',page.evaluate("""() => JSON.parse(localStorage.getItem('ko_lao_test_ab_log_v1')||'[]').map(x=>({engine:x.engineVersion,model:x.forwardModel,mode:x.mode,status:x.status,forwardReturned:x.forwardReturnedModel,backReturned:x.backReturnedModel}))"""),'page errors',errors,flush=True)
+  raise
  records=page.evaluate("JSON.parse(localStorage.getItem('ko_lao_test_ab_log_v1')||'[]').filter(x=>x.engineVersion==='G35_R52')")
  assert all(x['forwardReturnedModel']==x['backReturnedModel']=='gemini-3.5-flash-lite' and len(x['r52Audit']['backs'])==1 for x in records)
  assert any(x['r52Audit']['first']['rule']=='VALIDITY_START_EXPLICIT' for x in records)
