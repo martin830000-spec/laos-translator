@@ -76,3 +76,16 @@ for(const [mode,pin] of Object.entries(original)){
 assert(!html.includes('sk-testLOCALONLY'),'Mock credentials cannot ship to TEST app');
 const hash=crypto.createHash('sha256').update(prompts,'utf8').digest('hex');
 console.log('CURRENT_TEST_ENGINE_GATE PASS '+JSON.stringify({engineChoices:3,embeddedPayloadHashes:hashes,entryKeyFields:2,promptModuleSHA256:hash,modelGenerationCalls:0,serviceChanged:false}));
+
+// R52 is an extra TEST option. Existing three choices and frozen payload pins are retained.
+const R52=require('../r52-test-engine.js');
+assert.equal(occur(/data-test-engine="35r52"/g),1,'Missing R52 selector');
+assert.equal(R52.MODEL,'gemini-3.5-flash-lite');
+for(const mode of ['husband','wife']){
+ const rx=new RegExp('<textarea[^>]*id="payload-'+mode+'"[^>]*>([\\s\\S]*?)<\\/textarea>');
+ const src=html.match(rx)[1].replace(/&(?:amp|lt|gt|quot|#39|#x27);/g,x=>({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&#39;':"'",'&#x27;':"'"})[x]);
+ assert(R52.adaptEmbedded(src,mode).includes('R52_BACK_NOT_ACTUAL_FIRST'));
+}
+R52.adaptDiagnostic(fs.readFileSync('diagnostic-h2-20261010.html','utf8'));
+const r52Req=R52.build('KF','비자 유효일이 내일부터야.');assert.equal(r52Req.input,'비자가 내일부터 효력을 갖기 시작해.');assert.equal(r52Req.rule,'VALIDITY_START_EXPLICIT');
+console.log('R52 TEST selector and source adapters PASS (no generation calls)');
