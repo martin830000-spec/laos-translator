@@ -1,4 +1,4 @@
-name: R50 existing TEST S3 private Drive
+name: R50 existing TEST S4 private Drive
 'on':
   push:
     branches:
@@ -23,17 +23,17 @@ jobs:
       ENABLE_GENERATION: 'true'
       ENABLE_TUNING: 'false'
       INPUT_ID: 1lCGm5jbQCF2WJJQ5aFzRdUKMGIrD7qjF
-      OUTPUT_ID: 16GZII3yolNNyGu6kFgS033D_uPYe59vd
-      OUTPUT_SENTINEL_SHA: 7440959b0d4c37827be8a18341a833223de414314220fd7f8edcf6c9dc4e9e3f
+      OUTPUT_ID: 1PJS7PpzyllDOAdW-31gHtS3juDnxwdpj
+      OUTPUT_SENTINEL_SHA: 05cc8c9de5cbe4e6aef2e4d4f25e995ea162b4c9e03d0e6302e99f7d2644fb45
       PACKAGE_SHA256: 528fea639701c06a10318388a019fcdc65eb49f17f1ad53db89c81ad1ea3412d
       PACKAGE_BYTES: '173226'
       RUNTIME_SHA256: 9d23e6de8c95c57d6f354e7e250185948c4a40eb312f380295d2223ae801f4d6
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       BOOT_PIN: '{"bytes": 110664, "generation": "1796783659224305", "object": "gemini35_r50_kf_directive_local_abc96_20261209_draft/bootstrap/BOOTSTRAP.json", "sha256": "18113c8c15e4b60128b9e5d079f51a9515d2be4bb3b0dd8730c52a80f39726e3"}'
       FREE_PIN: '{"bytes": 1663, "generation": "1796783667406427", "object": "gemini35_r50_kf_directive_local_abc96_20261209_draft/free/FREE_PASS.json", "sha256": "95c99b691196f5df3efdc3f19531977192fee5241fbc67f29ba2dba46d2ca3da"}'
-      PREVIOUS_SEGMENT: '{"bytes": 944, "generation": "1796783950555183", "object": "gemini35_r50_kf_directive_local_abc96_20261209_draft/execution/segments/48.json", "sha256": "090353eb48b1b991fd165f5924e6ca46d69cd71bbec4747ac162f57a63e8f911"}'
-      SEGMENT_START: '49'
-      SEGMENT_END: '72'
+      PREVIOUS_SEGMENT: '{"bytes": 943, "generation": "1796784071813370", "object": "gemini35_r50_kf_directive_local_abc96_20261209_draft/execution/segments/72.json", "sha256": "b35ea20732de649521b206241a2df1a56c81f7aec04b42fdb05be4de475ec3d1"}'
+      SEGMENT_START: '73'
+      SEGMENT_END: '96'
     steps:
     - uses: actions/checkout@v7
       with:
