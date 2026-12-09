@@ -1,4 +1,4 @@
-name: R55 existing TEST PREFLIGHT private Drive
+name: R55 existing TEST FREE private Drive
 'on':
   push:
     branches:
@@ -22,12 +22,12 @@ jobs:
       EXECUTION_MODE: FREE
       ENABLE_GENERATION: 'false'
       ENABLE_TUNING: 'false'
-      INPUT_ID: "13bQXzyMstAVN7DLj6DlQTqPEzWPrSwpr"
-      OUTPUT_ID: "1dzTI9_otpNsgxx4TLq6ijLelof3LqX0A"
-      OUTPUT_SENTINEL_SHA: "a598b9c68cf80dc7c565a79faafbe0811c67fd57f4e53ac2d74a494e8ef65362"
-      PACKAGE_SHA256: "5c4765779a6077ef3714ca536f1082c2b37132083a19d2e736ed7c2138abd8c4"
-      PACKAGE_BYTES: "112201"
-      RUNTIME_SHA256: "076945e75ba19a384dcac8de0e59472a05c04e522dce0b2471047a96604062f3"
+      INPUT_ID: 1PfYBScxBuT-IbGQq6UDZ1gcuc7WeTN64
+      OUTPUT_ID: 1dkyU0T1jyFz0KhwEsNS0-nJ1RSTDvs5i
+      OUTPUT_SENTINEL_SHA: 68e19d05459c77f22215ba9b4ae06907f1768043ce2e08de5c99dd57bd498cca
+      PACKAGE_SHA256: a950fdf3127e2f2e64ad307df01e1aabe91f346dfe36256f1e4a561f15fe92f1
+      PACKAGE_BYTES: '137719'
+      RUNTIME_SHA256: cec8a1af11e38d7486f7a38ea8c482968456264e090c872973d34b2912c8c3ad
     steps:
     - uses: actions/checkout@v7
       with:
@@ -46,58 +46,4 @@ jobs:
       shell: bash
       env:
         DRIVE_TOKEN: ${{ steps.auth.outputs.access_token }}
-      run: |
-        set -euo pipefail
-        umask 077
-        python - <<'PY'
-        """Existing authenticated private Drive transfer; IDs and hashes supplied by workflow."""
-        import hashlib,io,json,os,pathlib,subprocess,sys,urllib.request,urllib.error,zipfile
-        def need(v,c):
-         if not v:raise RuntimeError(c)
-        def sha(b):return hashlib.sha256(b).hexdigest()
-        def canon(x):return json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
-        INPUT=os.environ['INPUT_ID'];OUTPUT=os.environ['OUTPUT_ID']
-        class NoRedirect(urllib.request.HTTPRedirectHandler):
-         def redirect_request(self,*a,**k):raise RuntimeError('DRIVE_REDIRECT_BLOCKED')
-        def transfer(method,id,body=None):
-         need(id in (INPUT,OUTPUT),'DRIVE_FILE_SCOPE')
-         need(method=='GET' or method=='PATCH' and id==OUTPUT and body is not None,'DRIVE_WRITE_SCOPE')
-         url='https://www.googleapis.com/drive/v3/files/'+id+'?alt=media' if method=='GET' else 'https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=media'
-         headers={'Authorization':'Bearer '+os.environ['DRIVE_TOKEN']}
-         if body is not None:headers['Content-Type']='application/zip'
-         try:
-          with urllib.request.build_opener(NoRedirect()).open(urllib.request.Request(url,method=method,data=body,headers=headers),timeout=90) as r:
-           need(r.status==200,'DRIVE_STATUS');b=r.read(64000001);need(len(b)<=64000000,'DRIVE_SIZE');return b
-         except urllib.error.HTTPError as e:raise RuntimeError('DRIVE_HTTP_'+str(e.code)) from None
-        sentinel=transfer('GET',OUTPUT);need(sha(sentinel)==os.environ['OUTPUT_SENTINEL_SHA'],'OUTPUT_PRECONDITION')
-        raw=transfer('GET',INPUT);need(sha(raw)==os.environ['PACKAGE_SHA256'] and len(raw)==int(os.environ['PACKAGE_BYTES']),'PRIVATE_RUNTIME_PIN')
-        dest=pathlib.Path(os.environ['RUNNER_TEMP'])/'r55-existing-runtime';dest.mkdir(exist_ok=False)
-        with zipfile.ZipFile(io.BytesIO(raw)) as z:
-         need(z.testzip() is None,'RUNTIME_CRC');m=json.loads(z.read('PACKAGE_MANIFEST.json'))
-         need(set(z.namelist())==set(m)|{'PACKAGE_MANIFEST.json'} and len(z.namelist())==len(set(z.namelist())),'RUNTIME_MEMBERS')
-         for n,p in m.items():
-          need('/' not in n and '\\' not in n and n not in ('..','.'),'RUNTIME_PATH');b=z.read(n);need(len(b)==p['bytes'] and sha(b)==p['sha256'],'MEMBER_PIN');(dest/n).write_bytes(b)
-        need(sha((dest/'runner.py').read_bytes())==os.environ['RUNTIME_SHA256'],'RUNNER_PIN')
-        need(sha((dest/'frozen.zip').read_bytes())=='98361f9045c85da33cbce63a71bc74fda25c7a6acd6d884e0f4f6898eb001485','FROZEN_PIN')
-        child=os.environ.copy();child.pop('DRIVE_TOKEN',None)
-        p=subprocess.run([sys.executable,str(dest/'runner.py')],cwd=dest,env=child,capture_output=True,timeout=1800)
-        files={'EXECUTOR_STDOUT.txt':p.stdout,'EXECUTOR_STDERR.txt':p.stderr}
-        if (dest/'result.zip').is_file():
-         with zipfile.ZipFile(dest/'result.zip') as z:
-          need(z.testzip() is None,'RESULT_CRC');mm=json.loads(z.read('MANIFEST_SHA256.json'))
-          for n,v in mm.items():
-           b=z.read(n);need(len(b)==v['bytes'] and sha(b)==v['sha256'],'RESULT_PIN');files[n]=b
-        public=None
-        for line in p.stdout.decode('utf-8','replace').splitlines():
-         if line.startswith(('R55_FREE_PASS ','R55_PUBLIC_RESULT ')):public=json.loads(line.split(' ',1)[1])
-        files['PUBLIC_RESULT.json']=canon({'run_id':os.environ['GITHUB_RUN_ID'],'returncode':p.returncode,'result':public})
-        manifest={n:{'bytes':len(b),'sha256':sha(b)} for n,b in files.items()};files['MANIFEST_SHA256.json']=canon(manifest)
-        out=io.BytesIO()
-        with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED) as z:
-         for n,b in files.items():z.writestr(n,b)
-        b=out.getvalue();need(sha(transfer('GET',OUTPUT))==os.environ['OUTPUT_SENTINEL_SHA'],'OUTPUT_CONCURRENT_CHANGE')
-        transfer('PATCH',OUTPUT,b);need(transfer('GET',OUTPUT)==b,'DRIVE_RESULT_READBACK')
-        print(json.dumps({'private_evidence_bytes':len(b),'private_evidence_sha256':sha(b),'returncode':p.returncode,'public_result':public}),flush=True)
-        need(p.returncode==0 and public is not None,'EXECUTOR_DID_NOT_COMPLETE')
-
-        PY
+      run: "set -euo pipefail\numask 077\npython - <<'PY'\n\"\"\"Existing authenticated private Drive transfer; IDs and hashes supplied by workflow.\"\"\"\nimport hashlib,io,json,os,pathlib,subprocess,sys,urllib.request,urllib.error,zipfile\ndef need(v,c):\n if not v:raise RuntimeError(c)\ndef sha(b):return hashlib.sha256(b).hexdigest()\ndef canon(x):return json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()\nINPUT=os.environ['INPUT_ID'];OUTPUT=os.environ['OUTPUT_ID']\nclass NoRedirect(urllib.request.HTTPRedirectHandler):\n def redirect_request(self,*a,**k):raise RuntimeError('DRIVE_REDIRECT_BLOCKED')\ndef transfer(method,id,body=None):\n need(id in (INPUT,OUTPUT),'DRIVE_FILE_SCOPE')\n need(method=='GET' or method=='PATCH' and id==OUTPUT and body is not None,'DRIVE_WRITE_SCOPE')\n url='https://www.googleapis.com/drive/v3/files/'+id+'?alt=media' if method=='GET' else 'https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=media'\n headers={'Authorization':'Bearer '+os.environ['DRIVE_TOKEN']}\n if body is not None:headers['Content-Type']='application/zip'\n try:\n  with urllib.request.build_opener(NoRedirect()).open(urllib.request.Request(url,method=method,data=body,headers=headers),timeout=90) as r:\n   need(r.status==200,'DRIVE_STATUS');b=r.read(64000001);need(len(b)<=64000000,'DRIVE_SIZE');return b\n except urllib.error.HTTPError as e:raise RuntimeError('DRIVE_HTTP_'+str(e.code)) from None\nsentinel=transfer('GET',OUTPUT);need(sha(sentinel)==os.environ['OUTPUT_SENTINEL_SHA'],'OUTPUT_PRECONDITION')\nraw=transfer('GET',INPUT);need(sha(raw)==os.environ['PACKAGE_SHA256'] and len(raw)==int(os.environ['PACKAGE_BYTES']),'PRIVATE_RUNTIME_PIN')\ndest=pathlib.Path(os.environ['RUNNER_TEMP'])/'r55-existing-runtime';dest.mkdir(exist_ok=False)\nwith zipfile.ZipFile(io.BytesIO(raw)) as z:\n need(z.testzip() is None,'RUNTIME_CRC');m=json.loads(z.read('PACKAGE_MANIFEST.json'))\n need(set(z.namelist())==set(m)|{'PACKAGE_MANIFEST.json'} and len(z.namelist())==len(set(z.namelist())),'RUNTIME_MEMBERS')\n for n,p in m.items():\n  need('/' not in n and '\\\\' not in n and n not in ('..','.'),'RUNTIME_PATH');b=z.read(n);need(len(b)==p['bytes'] and sha(b)==p['sha256'],'MEMBER_PIN');(dest/n).write_bytes(b)\nneed(sha((dest/'runner.py').read_bytes())==os.environ['RUNTIME_SHA256'],'RUNNER_PIN')\nneed(sha((dest/'frozen.zip').read_bytes())=='98361f9045c85da33cbce63a71bc74fda25c7a6acd6d884e0f4f6898eb001485','FROZEN_PIN')\nchild=os.environ.copy();child.pop('DRIVE_TOKEN',None)\np=subprocess.run([sys.executable,str(dest/'runner.py')],cwd=dest,env=child,capture_output=True,timeout=1800)\nfiles={'EXECUTOR_STDOUT.txt':p.stdout,'EXECUTOR_STDERR.txt':p.stderr}\nif (dest/'result.zip').is_file():\n with zipfile.ZipFile(dest/'result.zip') as z:\n  need(z.testzip() is None,'RESULT_CRC');mm=json.loads(z.read('MANIFEST_SHA256.json'))\n  for n,v in mm.items():\n   b=z.read(n);need(len(b)==v['bytes'] and sha(b)==v['sha256'],'RESULT_PIN');files[n]=b\npublic=None\nfor line in p.stdout.decode('utf-8','replace').splitlines():\n if line.startswith(('R55_FREE_PASS ','R55_PUBLIC_RESULT ')):public=json.loads(line.split(' ',1)[1])\nfiles['PUBLIC_RESULT.json']=canon({'run_id':os.environ['GITHUB_RUN_ID'],'returncode':p.returncode,'result':public})\nmanifest={n:{'bytes':len(b),'sha256':sha(b)} for n,b in files.items()};files['MANIFEST_SHA256.json']=canon(manifest)\nout=io.BytesIO()\nwith zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED) as z:\n for n,b in files.items():z.writestr(n,b)\nb=out.getvalue();need(sha(transfer('GET',OUTPUT))==os.environ['OUTPUT_SENTINEL_SHA'],'OUTPUT_CONCURRENT_CHANGE')\ntransfer('PATCH',OUTPUT,b);need(transfer('GET',OUTPUT)==b,'DRIVE_RESULT_READBACK')\nprint(json.dumps({'private_evidence_bytes':len(b),'private_evidence_sha256':sha(b),'returncode':p.returncode,'public_result':public}),flush=True)\nneed(p.returncode==0 and public is not None,'EXECUTOR_DID_NOT_COMPLETE')\n\nPY\n"
