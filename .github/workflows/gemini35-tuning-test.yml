@@ -1,4 +1,4 @@
-name: R52 existing TEST S1 private Drive
+name: R52 existing TEST S2 private Drive
 'on':
   push:
     branches:
@@ -23,17 +23,17 @@ jobs:
       ENABLE_GENERATION: 'true'
       ENABLE_TUNING: 'false'
       INPUT_ID: 1RtOrrdKOlNEOMtLPNAHWRViYQp2cZ_Rc
-      OUTPUT_ID: 1SK7Nlx3nMLVCV5SzgFAMuNW90ao5Sfvf
-      OUTPUT_SENTINEL_SHA: ed5216db7cea9c07ca308e79b07ea6f882d30695bc1ff8200cb03f991cdc4bf5
+      OUTPUT_ID: 1lV4dDvc3SUy6iw2Rshgtk7tFeoHMCEl4
+      OUTPUT_SENTINEL_SHA: 09ab568b2c08814f2b0ef9e8225fd17fa95ee43ec7620ff55a4e8baf7bba2216
       PACKAGE_SHA256: 2e2c5c282809a889140309088dc3226599e354e4ddcfb7632ff8f2c3890d7092
       PACKAGE_BYTES: '421675'
       RUNTIME_SHA256: bbc4ba782fe21a261ca18e98708707db72d387f66a06a547eb06f71252b6434d
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       BOOT_PIN: '{"bytes": 157580, "generation": "1796803054851874", "object": "gemini35_r52_fourpath_integrated_208_20261209_draft/bootstrap/BOOTSTRAP.json", "sha256": "fb1934868215de16433f7569e3e546a0995ce9a14172d6589a3afd8cfa838f98"}'
       FREE_PIN: '{"bytes": 1895, "generation": "1796803062515450", "object": "gemini35_r52_fourpath_integrated_208_20261209_draft/free/FREE_PASS.json", "sha256": "bf9b19134331199aeccfb53ce261bcef3f04ad04fbd8579518d6c6d8d0646665"}'
-      PREVIOUS_SEGMENT: 'null'
-      SEGMENT_START: '1'
-      SEGMENT_END: '52'
+      PREVIOUS_SEGMENT: '{"bytes": 963, "generation": "1796803346960328", "object": "gemini35_r52_fourpath_integrated_208_20261209_draft/execution/segments/52.json", "sha256": "872610cfa4327811c11321b602b3ea7c88c8c954ef2779bd115256961709ee53"}'
+      SEGMENT_START: '53'
+      SEGMENT_END: '104'
     steps:
     - uses: actions/checkout@v7
       with:
