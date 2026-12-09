@@ -1,4 +1,4 @@
-name: R54 existing TEST S4 private Drive
+name: R54 existing TEST RESUME READONLY private Drive
 'on':
   push:
     branches:
@@ -19,19 +19,18 @@ jobs:
       contents: read
       id-token: write
     env:
-      EXECUTION_MODE: PAID
-      ENABLE_GENERATION: 'true'
+      EXECUTION_MODE: FREE
+      ENABLE_GENERATION: 'false'
       ENABLE_TUNING: 'false'
       INPUT_ID: 14KW7CjL6gHq05wj6kq8XpTnYku4i13Rd
-      OUTPUT_ID: 1s4jU45cplLaND6cg52Wda0a4gP69lGL4
-      OUTPUT_SENTINEL_SHA: b8be57017c9bdc318a35e7709582b538b6c45193d750bf6984c819960ef82efe
+      OUTPUT_ID: 1JBB3QVmUmTeXMau9JDDRVPvHHKEWHvNC
+      OUTPUT_SENTINEL_SHA: 3cfb6f311d5b62d5590fe5e7af4dcbd72cbad08378d665606b256113654d7963
       PACKAGE_SHA256: 5249adfb74905051a861a04f68f513d5740818b1941880cd95fd193c1da68329
       PACKAGE_BYTES: '129020'
       RUNTIME_SHA256: b1f97a81e3fe0ac38e8070b3e0b1ccbab40f6622b1cf787432ed4fbd173104b0
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       BOOT_PIN: '{"bytes": 179305, "generation": "1796824121130795", "object": "gemini35_r54_kf_coverage_laugh_kb_entity_224_20261209_draft/bootstrap/BOOTSTRAP.json", "sha256": "857e1e8ee5cab88636f41f564b286d91fd49add743951668f3d1499aa1373bce"}'
       FREE_PIN: '{"bytes": 1772, "generation": "1796824133141329", "object": "gemini35_r54_kf_coverage_laugh_kb_entity_224_20261209_draft/free/FREE_PASS.json", "sha256": "4504829058059bb2c81740297ea42c9df573c738c7138354c9675850ba15fae1"}'
-      PREVIOUS_SEGMENT: '{"bytes": 964, "generation": "1796824733400160", "object": "gemini35_r54_kf_coverage_laugh_kb_entity_224_20261209_draft/execution/segments/96.json", "sha256": "85dd668fe17082a4f0aa9bf54798b2ea071714791e4db7d212ccfab58ff3244c"}'
+      PREVIOUS_SEGMENT: '{"bytes":970,"generation":"1796825066490886","object":"gemini35_r54_kf_coverage_laugh_kb_entity_224_20261209_draft/execution/segments/128.json","sha256":"06c493765f05ec1947a452cbbf85c0d46ee4f53689443e0dc589b4a3848f6a13"}'
       SEGMENT_START: '97'
       SEGMENT_END: '128'
     steps:
@@ -86,7 +85,7 @@ jobs:
         need(sha((dest/'runner.py').read_bytes())==os.environ['RUNTIME_SHA256'],'RUNNER_PIN')
         need(sha((dest/'frozen.zip').read_bytes())=='193fb97172e81dbb1a5f4c337550d417d3c3bf6ec0d5ee2bef15cce8afb6ea75','FROZEN_PIN')
         child=os.environ.copy();child.pop('DRIVE_TOKEN',None)
-        p=subprocess.run([sys.executable,str(dest/'runner.py')],cwd=dest,env=child,capture_output=True,timeout=1800)
+        p=subprocess.run([sys.executable,'-c',"import runner as r\nimport json,os,collections\nclass ReadOnlyGCS(r.GCS):\n def req(self,method,url,body=None):\n  r.need(method=='GET' and body is None,'READ_ONLY');return super().req(method,url,body)\n def put(self,*a,**k):raise ValueError('NO_WRITE')\nr.need(os.environ['ENABLE_GENERATION']=='false' and not os.environ.get('GEMINI_API_KEY'),'NO_MODEL')\na,plan,panel,audit=r.setup();g=ReadOnlyGCS();boot=json.loads(g.verify(r.BOOT));r.need(boot['approval']==r.APPROVAL and boot['slot_bindings']==[r.binding(s) for s in plan],'APPROVAL')\nfp=json.loads(os.environ['FREE_PIN']);free=json.loads(g.verify(fp));r.need(free['status']=='FREE_PASS' and free['runtime_sha256']==os.environ['RUNTIME_SHA256'] and free['package_sha256']==os.environ['PACKAGE_SHA256'],'FREE')\nprev=json.loads(os.environ['PREVIOUS_SEGMENT']);rows,receipts=r.read_chain(g,prev,128,plan,os.environ['RUNTIME_SHA256']);r.audit_namespace(g,boot,fp,free,rows,receipts);count=r.protected(g,boot,True)\nr.need(len(rows)==128 and all(x['status']=='SUCCESS' for x in rows),'PRIOR128')\nreport={'status':'RESUME_READONLY_PASS','attempted':len(r.posts(rows)),'success':len(rows),'remaining':224-len(rows),'management_reserved_usd':str(r.budget(rows)),'model_posts':0,'gcs_writes':0,'protected_count':count,'records':rows,'receipts':receipts,'boot_pin':r.BOOT,'free_pin':fp,'free':free,'run_id':os.environ['GITHUB_RUN_ID']}\nr.write_result(report,{k:v for k,v in report.items() if k not in ('records','receipts','free')})\n"],cwd=dest,env=child,capture_output=True,timeout=1800)
         files={'EXECUTOR_STDOUT.txt':p.stdout,'EXECUTOR_STDERR.txt':p.stderr}
         if (dest/'result.zip').is_file():
          with zipfile.ZipFile(dest/'result.zip') as z:
