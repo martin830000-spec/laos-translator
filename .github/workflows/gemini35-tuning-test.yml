@@ -1,4 +1,4 @@
-name: R54 existing TEST PREFLIGHT private Drive
+name: R54 existing TEST FREE private Drive
 'on':
   push:
     branches:
@@ -22,12 +22,12 @@ jobs:
       EXECUTION_MODE: FREE
       ENABLE_GENERATION: 'false'
       ENABLE_TUNING: 'false'
-      INPUT_ID: 1iF_E2glme1wufIWDSyz0-hwrhOAJOUjX
-      OUTPUT_ID: 1YckWgxNnbeiimeFvGaOKhpgantwoZc6P
-      OUTPUT_SENTINEL_SHA: b3cb0274455f27eb47947cddfdabceeaf6e633b4b2b2e6df7bc70279ec577080
-      PACKAGE_SHA256: 50e5d3325de16696a9090a8b3cf93c374bdbcb178745d2670d4f0be14cfc979b
-      PACKAGE_BYTES: '99847'
-      RUNTIME_SHA256: 203b1c8999f07db7710f97a886ec6cf4ea673486b7423e4ae43926abd29edd6f
+      INPUT_ID: 14KW7CjL6gHq05wj6kq8XpTnYku4i13Rd
+      OUTPUT_ID: 1iIpiE6XrZYSsMKx4RAuLYTFzi57WvRex
+      OUTPUT_SENTINEL_SHA: 42ac32f9d2d3151a626aa486af0690a5cb3203b8c8b13d5645c7a2db821e5e99
+      PACKAGE_SHA256: 5249adfb74905051a861a04f68f513d5740818b1941880cd95fd193c1da68329
+      PACKAGE_BYTES: '129020'
+      RUNTIME_SHA256: b1f97a81e3fe0ac38e8070b3e0b1ccbab40f6622b1cf787432ed4fbd173104b0
     steps:
     - uses: actions/checkout@v7
       with:
