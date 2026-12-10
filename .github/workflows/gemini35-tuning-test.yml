@@ -1,4 +1,4 @@
-name: R56 existing TEST S6 private Drive
+name: R56 existing TEST ARCHIVE private Drive
 'on':
   push:
     branches:
@@ -19,21 +19,15 @@ jobs:
       contents: read
       id-token: write
     env:
-      EXECUTION_MODE: PAID
-      ENABLE_GENERATION: 'true'
+      EXECUTION_MODE: FREE
+      ENABLE_GENERATION: 'false'
       ENABLE_TUNING: 'false'
-      INPUT_ID: 1xfo-myEGWpnkOY-Hhdj2sFXP_RYcYFWD
-      OUTPUT_ID: 1j_3ED5ZU_TOTOQaQAKo-igVoZqabG1zn
-      OUTPUT_SENTINEL_SHA: e7a9796cdecd14eab0758b33be7dc569dde14a0ea4f76ab849449358d9d2a337
-      PACKAGE_SHA256: 8bca553aec412a5d6460928564069eadd1a416a5f95a6c12c42dd22ea4aa65df
-      PACKAGE_BYTES: '157497'
-      RUNTIME_SHA256: f266275ea83c187d891c9e9b9b4ce20bf6ba5be38a2216f21a07b7ba40856ba0
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      BOOT_PIN: '{"bytes": 165927, "generation": "1796863405694521", "object": "gemini35_r56_selective_target_repair_ab184_20261210_draft/bootstrap/BOOTSTRAP.json", "sha256": "7c98b15553dfeefd66ccb56f9bde0205b14b507add965c91b9ab5c14b515511b"}'
-      FREE_PIN: '{"bytes": 2666, "generation": "1796863420492292", "object": "gemini35_r56_selective_target_repair_ab184_20261210_draft/free/FREE_PASS.json", "sha256": "a49d78ef15a417a8b213b407a65d520b7c8631320964004ae25afbecf30b8c60"}'
-      PREVIOUS_SEGMENT: '{"bytes": 966, "generation": "1796864424391313", "object": "gemini35_r56_selective_target_repair_ab184_20261210_draft/execution/segments/160.json", "sha256": "e987eb73405ebf17ce96761be93bab95d38891d47b5ecc2e660194489f6a8c4f"}'
-      SEGMENT_START: '161'
-      SEGMENT_END: '184'
+      INPUT_ID: 1r8nESpuWUQrdxiRduefOcN8PBi9Wxtva
+      OUTPUT_ID: 1ISTvkisLuFVs1wt_qmffXgAfSrI95S1w
+      OUTPUT_SENTINEL_SHA: 174f5c8ea32c743d58a9f9a35c537ad2fe5147e053712fd1bc282d1811c2691e
+      PACKAGE_SHA256: 7cc28862a2129f25d5ee7307e01adc65de823daa907306f60c030c7ddc878623
+      PACKAGE_BYTES: '110643'
+      RUNTIME_SHA256: e76dbc07414c72fe7ab4ae79ec890f2708f8ff8a6348ecb9c97c2cf6d370430d
     steps:
     - uses: actions/checkout@v7
       with:
