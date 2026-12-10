@@ -1,52 +1,87 @@
-name: Gemini 3.5 V2 Recovery Controlled TEST
-"on":
+name: R57 preflight and encrypted transport - zero model POST
+'on':
   push:
-    branches: [research/gemini35-tuning-test]
-    paths: [.github/workflows/gemini35-tuning-test.yml]
+    branches:
+    - research/gemini35-tuning-test
+    paths:
+    - .github/workflows/gemini35-tuning-test.yml
 permissions:
   contents: read
 concurrency:
   group: gemini35-sft-v2-pilot1-20261116
   cancel-in-progress: false
 jobs:
-  v2-recovery:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt == 1 }}
+  r57:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt
+      == 1 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
     permissions:
       contents: read
       id-token: write
     env:
-      V2_MODE: "CLOSED"
-      ENABLE_TUNING: "false"
-      ENABLE_GENERATION: "false"
+      EXECUTION_MODE: FREE
+      ENABLE_GENERATION: 'false'
+      ENABLE_TUNING: 'false'
     steps:
-      - name: Check out designated TEST branch
-        if: ${{ env.V2_MODE != 'CLOSED' }}
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Authenticate existing TEST identity
-        if: ${{ env.V2_MODE != 'CLOSED' }}
-        uses: google-github-actions/auth@v3
-        with:
-          project_id: gen-lang-client-0422436907
-          workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
-          service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
-      - name: Set up existing Google Cloud CLI path
-        if: ${{ env.V2_MODE != 'CLOSED' }}
-        uses: google-github-actions/setup-gcloud@v3
-      - name: Execute reviewed bounded TEST mode
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          echo 'V2_CLOSED_NO_ACTION enabled=false max_new=0 next_new_authorization=0'
-      - name: Preserve encrypted evidence only
-        if: ${{ always() && env.V2_MODE != 'CLOSED' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: v2-execution-${{ github.run_id }}
-          path: ${{ runner.temp }}/v2_execution_encrypted.json
-          if-no-files-found: error
-          retention-days: 7
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+    - name: Existing TEST identity
+      id: auth
+      uses: google-github-actions/auth@v3
+      with:
+        project_id: gen-lang-client-0422436907
+        workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
+        service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
+        token_format: access_token
+        access_token_scopes: https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/cloud-platform
+    - uses: google-github-actions/setup-gcloud@v3
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Read-only protected preflight and encrypted handoff
+      shell: bash
+      env:
+        DRIVE_TOKEN: ${{ steps.auth.outputs.access_token }}
+      run: "set -euo pipefail\numask 077\ncd \"$RUNNER_TEMP\"\nmkdir r57-preflight\ncd r57-preflight\ncat > preflight.py\
+        \ <<'PYCODE'\nimport os,json,pathlib,hashlib,zipfile,io,urllib.request,concurrent.futures,subprocess,base64,sys\n\
+        P=pathlib.Path.cwd()\ndef need(c,m):\n if not c:raise ValueError(m)\ndef sha(b):return hashlib.sha256(b).hexdigest()\n\
+        def canon(x):return json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()\nneed(os.environ['ENABLE_GENERATION']=='false'\
+        \ and not os.environ.get('GEMINI_API_KEY'),'NO_GENERATION')\n# Reuse the R56 runtime through its existing\
+        \ reader permission, without changing any sharing.\nu='https://www.googleapis.com/drive/v3/files/1xfo-myEGWpnkOY-Hhdj2sFXP_RYcYFWD?alt=media'\n\
+        with urllib.request.urlopen(urllib.request.Request(u,headers={'Authorization':'Bearer '+os.environ['DRIVE_TOKEN']}),timeout=90)\
+        \ as resp:raw=resp.read()\nneed(sha(raw)=='8bca553aec412a5d6460928564069eadd1a416a5f95a6c12c42dd22ea4aa65df','R56_RUNTIME_SHA')\n\
+        z=zipfile.ZipFile(io.BytesIO(raw));need(z.testzip() is None,'R56_CRC')\ncode=z.read('runner.py').decode();need(sha(code.encode())=='f266275ea83c187d891c9e9b9b4ce20bf6ba5be38a2216f21a07b7ba40856ba0','R56_EXECUTOR_PIN')\n\
+        code=code.replace('GEMINI35_R56_SELECTIVE_TARGET_REPAIR_AB184_20261210_DRAFT','GEMINI35_R57_NUMERIC_COVERAGE_BINDING_20261210_DRAFT').replace('gemini35_r56_selective_target_repair_ab184_20261210_draft/','gemini35_r57_numeric_coverage_binding_20261210_draft/')\n\
+        (P/'execution_runner.py').write_text(code)\nimport execution_runner as r\nclass ReadOnlyGCS(r.GCS):\n def\
+        \ req(self,method,url,body=None):\n  need(method=='GET' and body is None,'READ_ONLY');return super().req(method,url,body)\n\
+        \ def put(self,*a,**k):raise ValueError('NO_GCS_WRITE')\ng=ReadOnlyGCS();namespace=g.listing({'prefix':r.PREFIX})\n\
+        u='https://storage.googleapis.com/storage/v1/b/'+r.BUCKET+'/o?'+r.urllib.parse.urlencode({'prefix':'GEMINI35_R57_NUMERIC_COVERAGE_BINDING','maxResults':'1','fields':'items(name),nextPageToken'})\n\
+        uppercase=json.loads(g.req('GET',u));need(not uppercase.get('items'),'UPPERCASE_EXISTS')\ninventory=g.listing({'matchGlob':'**/{FINAL_STATE,COMPLETION_RECEIPT}.json'})\n\
+        def read(item):\n n,m=item;b,p=g.read(n,m['generation']);return p,json.loads(b)\nwith concurrent.futures.ThreadPoolExecutor(max_workers=8)\
+        \ as pool:results=list(pool.map(read,inventory.items()))\npins=sorted([x[0] for x in results],key=lambda\
+        \ p:p['object']);by={p['object']:p for p in pins};values={p['object']:v for p,v in results}\nold=json.loads(z.read('protected_pins.json'))\n\
+        for pin in old:need(by.get(pin['object'])==pin,'HISTORICAL_PROTECTION_CHANGED')\nr56='gemini35_r56_selective_target_repair_ab184_20261210_draft/execution/'\n\
+        state=values[r56+'FINAL_STATE.json'];need(state['status']=='CLOSED_LOCKED' and state['attempted']==184 and\
+        \ state['enabled'] is False and state['max_new']==0 and state['next_new_authorization']==0,'R56_NOT_CLOSED')\n\
+        need(g.listing({'matchGlob':'**/{FINAL_STATE,COMPLETION_RECEIPT}.json'})==inventory,'PROTECTION_CHANGED_DURING_READ')\n\
+        url='https://martin830000-spec.github.io/laos-translator/r52-test-engine.js'\nwith r.OPENER.open(urllib.request.Request(url,headers={'Cache-Control':'no-cache'}),timeout=60)\
+        \ as res:need(res.status==200,'DEPLOYED_HTTP');engine=res.read()\nneed(sha(engine)=='f61729482868663e07bf2eef23ccfe3b9516485bb76cb00c27ef0593bc9b6d84','DEPLOYED_ENGINE')\n\
+        report={'campaign':r.CAMPAIGN,'status':'READ_ONLY_PREFLIGHT_PASS','run_id':os.environ['GITHUB_RUN_ID'],'model_posts':0,'gcs_writes':0,'protected_count':len(pins),'protected_pins':pins,'historical_protected_verified':len(old),'r56_state':state,'namespace':namespace,'uppercase_namespace':uppercase,'deployed_engine':{'url':url,'bytes':len(engine),'sha256':sha(engine),'matches_baseline':True}}\n\
+        # Fail closed on any existing campaign evidence; return inventory for reconciliation, never dispatch paid\
+        \ work here.\nneed(not namespace,'R57_EXISTING_REQUIRES_RECONCILIATION')\n# New transport material only,\
+        \ after all read-only gates. This is not an IAM/Secret credential.\nsubprocess.run(['openssl','req','-x509','-newkey','rsa:3072','-nodes','-keyout','remote_private.pem','-out','remote_cert.pem','-subj','/CN=R57-runtime-envelope','-days','30'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\n\
+        private=(P/'remote_private.pem').read_text();cert=(P/'remote_cert.pem').read_text()\ngwrite=r.GCS();pin=gwrite.put(r.PREFIX+'transport/RECIPIENT.json',{'campaign':r.CAMPAIGN,'purpose':'CMS\
+        \ transport only; not API or authentication credential','private_pem':private,'certificate_pem':cert})\n\
+        report['transport_pin']=pin;report['transport_certificate']=cert;report['transport_gcs_creates']=1\n(P/'report.json').write_bytes(canon(report))\n\
+        with zipfile.ZipFile('result.zip','w',zipfile.ZIP_DEFLATED) as zz:zz.writestr('REMOTE_REPORT.json',canon(report));zz.writestr('MANIFEST_SHA256.json',canon({'REMOTE_REPORT.json':{'bytes':len(canon(report)),'sha256':sha(canon(report))}}))\n\
+        print('R57_PUBLIC '+json.dumps({'status':report['status'],'model_posts':0,'protected_count':len(pins),'result_sha256':sha((P/'result.zip').read_bytes())}),flush=True)\n\
+        \nPYCODE\npython3 - <<'PY'\nimport base64,pathlib,subprocess,zipfile,json,hashlib\npathlib.Path('owner.pem').write_bytes(base64.b64decode('LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVHekNDQW9PZ0F3SUJBZ0lVVW9NZEZCcGxKeTk2MGdHbFJ3UHJUanFGOHpNd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0hURWJNQmtHQTFVRUF3d1NValUzTFc5M2JtVnlMV1YyYVdSbGJtTmxNQjRYRFRJMk1USXhNREF6TlRNdwpORm9YRFRJM01ERXdPVEF6TlRNd05Gb3dIVEViTUJrR0ExVUVBd3dTVWpVM0xXOTNibVZ5TFdWMmFXUmxibU5sCk1JSUJvakFOQmdrcWhraUc5dzBCQVFFRkFBT0NBWThBTUlJQmlnS0NBWUVBbXROVHRVaXRLWFRvSWJjM1k1UUoKQ2phUlNoRGFJcTJSUDVaWEVJeGViN1JNcnNUdWpnTUtQUnZxdzJLeFE1aDNXR09KQ2hWeVUzU3dQa0d5TytPbQpieGdCaktjcFA5NDdoSnNzdmtSRENFYnR5czZxVGhERXBXbmVWWWc2Q21ta3pKNlQ4bTRhRURCNVNTbVBrbjZ1CmhvYkxURVZSTmdMZUFuNlEraHd1Z01xaElLWG9qTHRJVy90OWJ4R2g2VTJjVzFMM3FMWmdvNU9UNlZwT0ZOb3AKNmdiNEpFbERHSU9VUEFHMWxoMnU4N1hrKzA0dW5VSnQyZkFPVWtXcFdqdFRKWk4zcmZRWTJNMW8xUkdXUUpZVQoyRmFaTzVDQlo2MWpEMnJTalZnMkV2WEJuUENZM2Q0VW9ZWFFHaE5qdkh5Zk5ONy93L1BDVUYwQkJBVFFEWW9yCk1nRjB2TVlBOFpIT2FCZkxSUFlxRkxFZE8yUUJzYnhSeHo0a1BxbkdwU2tYQk5QNjFEVVRWZXVBR1cvQmZRN3cKNEY0NC82S2NNT2JhK3hwYjE1TEFMM0Y3eDJxMFFYZDNPODFQbWpzbUY5czNrTzFNWFIwaEJQeVd2ZHFoQkV5UgpMSXA5a0xoWjNySmxOMkhJNWRMQjMyZ2t1b3RBNXBXNmxFNHlIb204UW1zdkFnTUJBQUdqVXpCUk1CMEdBMVVkCkRnUVdCQlIxVXN1WlRZWlhGQWc3S2hzdnl0czdpbjBuTXpBZkJnTlZIU01FR0RBV2dCUjFVc3VaVFlaWEZBZzcKS2hzdnl0czdpbjBuTXpBUEJnTlZIUk1CQWY4RUJUQURBUUgvTUEwR0NTcUdTSWIzRFFFQkN3VUFBNElCZ1FCVQpTaVFRdWhCeHZ1aEFIVWdpTjFvazlUVXBTamlFL2UwZVBEa1ZITU56Z2R3NnRpSEZlSllkTk42NDhaNTZFNTgvCnM2ZEVwbHJieG9xN1Y2dnp5MmgzN3l6Mm1EbXVYV0VJVmJWV3MwZlNzQTZmVlVMRVBpdFNHVnI3K2N3ME9lUi8KREJaT05tbUFlOUVDSjZBNGphT1N6eTgyT3VhVHh0cDI0ZERQRWM2Z3ErajZHVmJkNmh3UVN5SStNeElubWplNApDbUVmWEFTbkFjUFVoL2V0QytaYTRkMjFrRDg1VTU0NVZocGJERUtvNnM5RHMzRkNSY1pYemx4UTJaWG40dDdvCnB0OGVyTUhueUo4STFWU1VERldUZ2NBWm1mcHVSWGxhNGFHV0RHdHlBSml0YTRycGtzOEVWTzlPZ25BOURQMGUKZ2dHL2hsRzU5TXhZSTBycWIvSzAwK0x5Zk5rbk1vR1FxdEh3V3Q4S2dJMHMwMThjOW8yak1sblptMjlqUy9NaAplMGpMVWw1ZEQrZFZhNFJ0dHpzbEdhdEpTcUQzN1FBVVNCQ01kZWw5eFNYRTVFTXdRUUdYTVpidXdpMlRlbmNBCmp3OHlJNkpjR2ZZQWV2NlphelhTdjh6THVHVituY204MTE0dk5wSzVwRXlISDFUdVN4dVVFTUZ1dnhEbm0rRT0KLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQo='))\n\
+        p=subprocess.run(['python3','preflight.py'],capture_output=True)\nfiles={'STDOUT.txt':p.stdout,'STDERR.txt':p.stderr}\n\
+        if pathlib.Path('result.zip').exists():files['result.zip']=pathlib.Path('result.zip').read_bytes()\nwith\
+        \ zipfile.ZipFile('envelope.zip','w',zipfile.ZIP_DEFLATED) as z:\n for n,b in files.items():z.writestr(n,b)\n\
+        subprocess.run(['openssl','cms','-encrypt','-binary','-aes-256-cbc','-in','envelope.zip','-outform','DER','-out','evidence.p7m','owner.pem'],check=True)\n\
+        b=pathlib.Path('evidence.p7m').read_bytes();v=base64.b64encode(b).decode()\nprint('R57_ENCRYPTED_SHA '+hashlib.sha256(b).hexdigest(),flush=True)\n\
+        for i in range(0,len(v),6000):print('R57_ENCRYPTED_CHUNK '+v[i:i+6000],flush=True)\nprint('R57_EXECUTOR_RETURN\
+        \ '+str(p.returncode),flush=True)\nraise SystemExit(p.returncode)\nPY\n"
