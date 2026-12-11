@@ -1,4 +1,4 @@
-name: R63 recovery full read-only audit - zero POST
+name: R63 recovery read-only audit with CMS artifact - zero POST
 'on':
   push:
     branches:
@@ -109,7 +109,15 @@ jobs:
         p=subprocess.run([sys.executable,'-B','runner.py'],cwd=dest,env=child,capture_output=True,timeout=2100)\nfiles={'STDOUT.txt':p.stdout,'STDERR.txt':p.stderr}\n\
         if (dest/'result.zip').is_file():files['result.zip']=(dest/'result.zip').read_bytes()\nwith zipfile.ZipFile('envelope.zip','w',zipfile.ZIP_DEFLATED)\
         \ as z:\n for n,b in files.items():z.writestr(n,b)\nsubprocess.run(['openssl','cms','-encrypt','-binary','-aes-256-cbc','-in','envelope.zip','-outform','DER','-out','evidence.p7m','owner.pem'],check=True,capture_output=True)\n\
-        b=(P/'evidence.p7m').read_bytes();v=base64.b64encode(b).decode();print('R63_ENCRYPTED_SHA '+sha(b),flush=True)\nfor\
-        \ i in range(0,len(v),6000):print('R63_ENCRYPTED_CHUNK '+v[i:i+6000],flush=True)\nprint('R63_EXECUTOR_RETURN '+str(p.returncode),flush=True)\n\
-        for line in p.stdout.decode('utf-8','replace').splitlines():\n if line.startswith('R63_PUBLIC_RESULT '):print(line,flush=True)\n\
-        raise SystemExit(p.returncode)\n\nPYCODE\npython3 execute.py\n"
+        b=(P/'evidence.p7m').read_bytes();v=base64.b64encode(b).decode();print('R63_ENCRYPTED_SHA '+sha(b),flush=True)\nprint('R63_ENCRYPTED_BYTES\
+        \ '+str(len(b)),flush=True)\nprint('R63_EXECUTOR_RETURN '+str(p.returncode),flush=True)\nfor line in p.stdout.decode('utf-8','replace').splitlines():\n\
+        \ if line.startswith('R63_PUBLIC_RESULT '):print(line,flush=True)\nraise SystemExit(p.returncode)\n\nPYCODE\npython3\
+        \ execute.py\n"
+    - name: Preserve encrypted recovery evidence only
+      if: ${{ always() }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: r63-readonly-recovery-${{ github.run_id }}
+        path: ${{ runner.temp }}/r63-execution/evidence.p7m
+        if-no-files-found: error
+        retention-days: 7
