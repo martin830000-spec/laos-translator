@@ -1,83 +1,52 @@
-name: R64 final read-only remote audit - zero model POST
-'on':
+name: Gemini 3.5 V2 Recovery Controlled TEST
+"on":
   push:
-    branches:
-    - research/gemini35-tuning-test
-    paths:
-    - .github/workflows/gemini35-tuning-test.yml
+    branches: [research/gemini35-tuning-test]
+    paths: [.github/workflows/gemini35-tuning-test.yml]
 permissions:
   contents: read
 concurrency:
   group: gemini35-sft-v2-pilot1-20261116
   cancel-in-progress: false
 jobs:
-  r64:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt
-      == 1 }}
+  v2-recovery:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt == 1 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
     env:
-      EXECUTION_MODE: FREE
-      ENABLE_GENERATION: 'false'
-      ENABLE_TUNING: 'false'
-      TRANSPORT_PIN: '{"bytes":4204,"generation":"1797032810250012","object":"gemini_r64_align_vs_g38_ab448_20261212_draft/transport/RECIPIENT.json","sha256":"add7cc2813b1691143a77981e4ac15146650e5f4c519fcb4388545670a84c97c"}'
-      PACKAGE_SHA256: d55726c04cf7fbe8afcbcab68bd676a46ba1a4ba649fba31bb89311479da84c3
-      PACKAGE_BYTES: '425856'
-      RUNTIME_SHA256: 3248eaa13c56e91863585a40fae365870a618ddb5a40cee1aec066ad5034b801
-      OWNER_CERT: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVEekNDQW5lZ0F3SUJBZ0lVTm8reC9SSWFaQjdrbXlGeXR6S25USkU4cnBrd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0Z6RVZNQk1HQTFVRUF3d01ValkwTFdWMmFXUmxibU5sTUI0WERUSTJNVEl4TVRJek5EUXpNbG9YRFRJMwpNREV4TURJek5EUXpNbG93RnpFVk1CTUdBMVVFQXd3TVVqWTBMV1YyYVdSbGJtTmxNSUlCb2pBTkJna3Foa2lHCjl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUFvbVVoVzFKMVYzcGpPSjRIeW9WOG8xSWJlR0tyRkI2Y000UFoKVEJYVDZHRnVjT05iMXZvZnFEMkx1QWd3QkZWTTVYbTE5Sk1xT2puOXRITWRMa3RSSjFpc1ZsOTd4ZHlncGQ4Ygo4TERWS05QREFNR255b2tPYVJGSEZxaHlmNS96NzdEVEt3WjRaWTR0OGd5L3NYeVR3VnVUVTMvVEFWa1p0SHhnClhuaHh1bW9kUERsUTVtY2dYMFBzVEw3NG1BUjMxRG5abW5HNUZ1YjIvQVRZaFZlbzRDL1NEZ0VBSGsyWWwxQm8KVzhtVFRCdE0zcTBpUGswVUFhVjZ0OHd6c25vT3dXUmFLT2luRnNpb1IyK0I3cEk0RzhaT3VTcjc1bGl6VWR4Swo3ZTBDMXAwUUlmUGg3MlkvamlZMDYwSnlsUGgxenpmYVdJdCtqV2hGRW1pWU8vVWpTdTJBVElFUHdCV2VTNGdICnMxanEzZEhiNytHUzNnNFYwampVOHM2cDdFK1FxWE9GZzhMRlBoalp6ZVd6WFMvcENZYXR1bDROdGRPRkZFK3MKT1U3V3VIeGk3aXNiOEpqRHFYb0xIclFzdHVSWWtsaXhVaENraFdDVFZ4MVZnVGV4d2pQSjBJYjJGQ0JYVGhJbwp1Vit0Wi9yb1JiUXl1dEVIL3ZXN2hIRVNpS3B2QWdNQkFBR2pVekJSTUIwR0ExVWREZ1FXQkJSQUNzbWJSRjJSCkhQWUdZVlFROGFpNEFyamR6akFmQmdOVkhTTUVHREFXZ0JSQUNzbWJSRjJSSFBZR1lWUVE4YWk0QXJqZHpqQVAKQmdOVkhSTUJBZjhFQlRBREFRSC9NQTBHQ1NxR1NJYjNEUUVCQ3dVQUE0SUJnUUJJb0xiUlpTNERzaHBTMGJpbApKVmNrRHc4ZmN1cFdDeHFkd1RHNlRTK0ZuRUdxV1FjcHRLQnp0U2t2MVN1VWZVYTg1MmJpd1czUGFkcTBkTzZuCm0rSUxpOUkxOEc0UzFYNzRTdHRJT3FVVkRRYkx3ZTRzRFJVVlR3dDBqeTFOWnVPSW44aitVZ2hCdHFZYkV0cjUKWWF0TDQ3SEx0UXRWV0draWtWNGdxNit2SGtUTUVOL2Mwa05hNnFxbVlUc0thdW5QR201RVRabGViR3NSc3pjNgoySkZOUXFLZmVhTWQ0b2lyVDNacXJlTVNYbDNmeVhjTFREK3VSMUplZVpVTTZTQ28vQ1RIZmUwVlR5R3BZV2t5Ckt5cVJ5d1Urbm5KbGNXT01YckVKR1c2ZHV3TjRla0k1akJIVUdXQkNhMXZYeW1YdEtyUnM1SGRRZW14cDlyczAKMW8xc2hXM2hhNkt5MEdwUjJFNWovNndoZ1ZKM1VDYVVISHMwbWNyaEFPQW5KN1R5N3g1Y0NCK0M3clJxZnF1Wgo1ZXk2SDI2M2Q1RVUwanRPMTRjcFhjRzlHZ0ZBYWFPVnZRWVpwbWNKWDFPSlVRU1daNW9TUFdSRzcrMnlGcDA5CjJTbXkxTGYwaDNwc3dPVDdyRjhNRDZhZEd1bFc5dk95Q3VDYXhMTmoyNHJJSW5VPQotLS0tLUVORCBDRVJUSUZJQ0FURS0tLS0tCg==
-      CIPHER_SHA256: 85eef40fc3332e9208ab5bf9de95537a444bf24768aa8ae4fd283fc47507cae3
-      CLOSURE_PINS: '{"actual_model_posts_this_run":56,"attempted_cumulative":448,"lock":{"bytes":536,"generation":"1797036967083554","object":"gemini_r64_align_vs_g38_ab448_20261212_draft/execution/FINAL_STATE.json","sha256":"195803981097bfd14876ee336aef1c87d311133c9f133aac4d3416b3204084bc"},"model_counts":{"gemini-3.5-flash-lite":224,"gemini-3.8-flash":224},"receipt":{"bytes":941,"generation":"1797036967958241","object":"gemini_r64_align_vs_g38_ab448_20261212_draft/execution/COMPLETION_RECEIPT.json","sha256":"1783f267eb1994a28f00ce27c0b2b009bf4f0a2ec1be8f607c3ccdab9b9fcc5e"},"states":{"SUCCESS":448},"status":"CLOSED_LOCKED","zip_sha256":"5afbad4626d7c6ea3270fcf931b7d7693f733df1806ba3239feeaebf3068b0a7"}'
+      V2_MODE: "CLOSED"
+      ENABLE_TUNING: "false"
+      ENABLE_GENERATION: "false"
     steps:
-    - uses: actions/checkout@v7
-      with:
-        persist-credentials: false
-    - name: Existing TEST identity
-      id: auth
-      uses: google-github-actions/auth@v3
-      with:
-        project_id: gen-lang-client-0422436907
-        workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
-        service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
-        token_format: access_token
-        access_token_scopes: https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/cloud-platform
-    - uses: google-github-actions/setup-gcloud@v3
-    - uses: actions/setup-node@v4
-      with:
-        node-version: '22'
-    - name: Pinned R64 execution and encrypted evidence
-      shell: bash
-      run: "set -euo pipefail\numask 077\ncd \"$RUNNER_TEMP\"\nmkdir r64-execution\ncd r64-execution\ncat > execute.py <<'PYCODE'\n\
-        import base64,hashlib,io,json,os,pathlib,subprocess,sys,urllib.request,zipfile\nP=pathlib.Path.cwd()\ndef need(c,m):\n\
-        \ if not c:raise ValueError(m)\ndef sha(b):return hashlib.sha256(b).hexdigest()\ndef canon(x):return json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()\n\
-        owner=base64.b64decode(os.environ['OWNER_CERT']);(P/'owner.pem').write_bytes(owner)\n# Existing GCS authentication;\
-        \ exact immutable envelope recipient pinned by preflight.\npin=json.loads(os.environ['TRANSPORT_PIN']);need(pin['object']=='gemini_r64_align_vs_g38_ab448_20261212_draft/transport/RECIPIENT.json','KEY_SCOPE')\n\
-        from urllib.parse import quote\ntoken=subprocess.check_output(['gcloud','auth','print-access-token'],text=True).strip()\n\
-        u='https://storage.googleapis.com/storage/v1/b/ko-lao-gemini35-tuning-460077888071/o/'+quote(pin['object'],safe='')+'?alt=media&generation='+pin['generation']\n\
-        with urllib.request.urlopen(urllib.request.Request(u,headers={'Authorization':'Bearer '+token}),timeout=90) as response:raw=response.read()\n\
-        need(sha(raw)==pin['sha256'] and len(raw)==pin['bytes'],'RECIPIENT_PIN');k=json.loads(raw);(P/'recipient.pem').write_text(k['private_pem']);del\
-        \ token,k,raw\ncipher=base64.b64decode((pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'research/r64_runtime_envelope.p7m.b64').read_text().strip(),validate=True);need(sha(cipher)==os.environ['CIPHER_SHA256'],'CIPHER_PIN');(P/'runtime.p7m').write_bytes(cipher)\n\
-        subprocess.run(['openssl','cms','-decrypt','-binary','-inform','DER','-in','runtime.p7m','-inkey','recipient.pem','-out','runtime.zip'],check=True,capture_output=True)\n\
-        raw=(P/'runtime.zip').read_bytes();need(len(raw)==int(os.environ['PACKAGE_BYTES']) and sha(raw)==os.environ['PACKAGE_SHA256'],'RUNTIME_PACKAGE_PIN')\n\
-        dest=P/'runtime';dest.mkdir()\nwith zipfile.ZipFile(io.BytesIO(raw)) as z:\n need(z.testzip() is None,'RUNTIME_CRC');m=json.loads(z.read('PACKAGE_MANIFEST.json'));need(set(z.namelist())==set(m)|{'PACKAGE_MANIFEST.json'}\
-        \ and len(z.namelist())==len(m)+1,'RUNTIME_MEMBER_SET')\n for n,v in m.items():\n  need('/' not in n and '\\\\' not\
-        \ in n and n not in ('.','..'),'RUNTIME_PATH');b=z.read(n);need(len(b)==v['bytes'] and sha(b)==v['sha256'],'RUNTIME_MEMBER_PIN');(dest/n).write_bytes(b)\n\
-        need(sha((dest/'runner.py').read_bytes())==os.environ['RUNTIME_SHA256'],'RUNNER_PIN')\nneed(sha((dest/'frozen.zip').read_bytes())=='76c191fdb9b7ada3c695ed9634169388718fc608d4858d8dd8440905773ffdbc','FROZEN_PIN')\n\
-        child={k:v for k,v in os.environ.items() if not k.startswith('PAYLOAD_') and k not in ('OWNER_CERT','CIPHER_SHA256')}\n\
-        p=subprocess.run([sys.executable,'-B','runner.py'],cwd=dest,env=child,capture_output=True,timeout=2100)\nfiles={'STDOUT.txt':p.stdout,'STDERR.txt':p.stderr}\n\
-        if (dest/'result.zip').is_file():files['result.zip']=(dest/'result.zip').read_bytes()\nwith zipfile.ZipFile('envelope.zip','w',zipfile.ZIP_DEFLATED)\
-        \ as z:\n for n,b in files.items():z.writestr(n,b)\nsubprocess.run(['openssl','cms','-encrypt','-binary','-aes-256-cbc','-in','envelope.zip','-outform','DER','-out','evidence.p7m','owner.pem'],check=True,capture_output=True)\n\
-        b=(P/'evidence.p7m').read_bytes();v=base64.b64encode(b).decode();print('R64_ENCRYPTED_SHA '+sha(b),flush=True)\nprint('R64_ENCRYPTED_BYTES\
-        \ '+str(len(b)),flush=True)\nprint('R64_EXECUTOR_RETURN '+str(p.returncode),flush=True)\nfor line in p.stdout.decode('utf-8','replace').splitlines():\n\
-        \ if line.startswith('R64_PUBLIC_RESULT '):print(line,flush=True)\nraise SystemExit(p.returncode)\n\nPYCODE\npython3\
-        \ execute.py\n"
-    - name: Encrypted campaign evidence
-      if: ${{ always() }}
-      uses: actions/upload-artifact@v4
-      with:
-        name: r64-audit-encrypted
-        path: ${{ runner.temp }}/r64-execution/evidence.p7m
-        if-no-files-found: error
-        retention-days: 7
+      - name: Check out designated TEST branch
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Authenticate existing TEST identity
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: gen-lang-client-0422436907
+          workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
+          service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
+      - name: Set up existing Google Cloud CLI path
+        if: ${{ env.V2_MODE != 'CLOSED' }}
+        uses: google-github-actions/setup-gcloud@v3
+      - name: Execute reviewed bounded TEST mode
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          echo 'V2_CLOSED_NO_ACTION enabled=false max_new=0 next_new_authorization=0'
+      - name: Preserve encrypted evidence only
+        if: ${{ always() && env.V2_MODE != 'CLOSED' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: v2-execution-${{ github.run_id }}
+          path: ${{ runner.temp }}/v2_execution_encrypted.json
+          if-no-files-found: error
+          retention-days: 7
