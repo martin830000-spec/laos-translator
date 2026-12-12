@@ -1,6 +1,6 @@
 {
   "version": "V3.61.209",
-  "build": "20261015-V3.61.209-TEST-ROUTE-PARITY-R1",
-  "buildId": "20261015-V3.61.209-TEST-ROUTE-PARITY-R1",
-  "notes": "ISOLATED TEST BRANCH ONLY; NOT GitHub Pages main / NOT SERVICE. Restores original Auto / Cloud Run / Cloudflare selection controls for couple voice paths. Auto remains husband Cloud Run first, wife Cloudflare first. Explicit stored manual voice preference honored; no new region/endpoint/backend. R2 direct Gemini text single-pass, P168A R8 G158A prompt unchanged, and R3 Android IME rejected. SERVICE V3.61.209, Cloudflare, Cloud Run, operational DB and H2 untouched; mocked tests not real Laos-device proof."
+  "build": "20261212-V3.61.209-TEST-R63-ALIGN-R1",
+  "buildId": "20261212-V3.61.209-TEST-R63-ALIGN-R1",
+  "notes": "TEST ONLY: existing 3.5 choice replaced by frozen R63 B_ALIGN (R64 A_R63_ALIGN), MINIMAL. Existing 35r52 links/preferences migrate to ALIGN. 3.1/3.8/Luna choices, historical logs, V3.61.209 diagnostic and payload contract retained. SERVICE and research locks unchanged."
 }
