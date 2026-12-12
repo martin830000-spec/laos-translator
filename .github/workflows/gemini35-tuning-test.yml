@@ -1,4 +1,4 @@
-name: R64 S5 bounded dual-model TEST
+name: R64 S6 bounded dual-model TEST
 'on':
   push:
     branches:
@@ -31,9 +31,9 @@ jobs:
       CIPHER_SHA256: c54c4f21da2bf16b9dcefe506703dd8be56501f7361cbd58c0820471220ccdb3
       BOOT_PIN: '{"bytes":271848,"generation":"1797033277988852","object":"gemini_r64_align_vs_g38_ab448_20261212_draft/bootstrap/BOOTSTRAP.json","sha256":"5d43c0ff4879565dfebff3bfee5d1d28e98932e435e515b05499b0c54960bfa8"}'
       FREE_PIN: '{"bytes":66183,"generation":"1797033296923277","object":"gemini_r64_align_vs_g38_ab448_20261212_draft/free/FREE_PASS.json","sha256":"39805552e235698ce44c2f257b063300376ae3ba6fb37bf9e94da3b6375020cd"}'
-      SEGMENT_START: '225'
-      SEGMENT_END: '280'
-      PREVIOUS_SEGMENT: '{"bytes":950,"generation":"1797034955237720","object":"gemini_r64_align_vs_g38_ab448_20261212_draft/execution/segments/224.json","sha256":"e1195e9874eb27853de5de477b9a786096cd7af684680b1818389efe7e8abc5f"}'
+      SEGMENT_START: '281'
+      SEGMENT_END: '336'
+      PREVIOUS_SEGMENT: '{"bytes":950,"generation":"1797035288312182","object":"gemini_r64_align_vs_g38_ab448_20261212_draft/execution/segments/280.json","sha256":"ceba3965dcda3441f91fd25671e76b540c332819e45604d6cf146730ab67c549"}'
     steps:
     - uses: actions/checkout@v7
       with:
@@ -83,7 +83,7 @@ jobs:
       if: ${{ always() }}
       uses: actions/upload-artifact@v4
       with:
-        name: r64-s5-encrypted
+        name: r64-s6-encrypted
         path: ${{ runner.temp }}/r64-execution/evidence.p7m
         if-no-files-found: error
         retention-days: 7
