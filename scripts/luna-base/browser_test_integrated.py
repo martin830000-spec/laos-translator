@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 import json,os,shutil,re,mimetypes
 from urllib.parse import urlparse,unquote
 ROOT=Path(os.environ.get('LUNA_APP_ROOT','.')).resolve();OUT=Path(os.environ.get('LUNA_TEST_OUTPUT','luna-browser-results')).resolve();OUT.mkdir(exist_ok=True)
-calls=[];r52calls=[];blocked=[];errors=[];mode={'response':'success'}
+calls=[];aligncalls=[];blocked=[];errors=[];mode={'response':'success'}
 P=json.loads(re.search(r'Object.freeze\((.*)\);',(ROOT/'luna-base-prompts.js').read_text()).group(1))
 NAME=json.loads(re.search(r'Object.freeze\((.*)\);',(ROOT/'luna-name-fast-prompts-20261114.js').read_text()).group(1))
 P.update({k:NAME['paths'][k] for k in ('KF','KB')})
@@ -21,10 +21,10 @@ def route(r):
   if not f.is_relative_to(ROOT) or not f.is_file():return r.fulfill(status=404,body='not found')
   return r.fulfill(status=200,content_type=mimetypes.guess_type(str(f))[0] or 'application/octet-stream',body=f.read_bytes())
  if url=='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent':
-  body=req.post_data_json;idx=len(r52calls);r52calls.append(body)
+  body=req.post_data_json;idx=len(aligncalls);aligncalls.append(body)
   answer=['ສະບາຍດີ ທີ່ຮັກ🙂','안녕 자기야🙂','오늘은 집에서 쉴게.','ມື້ນີ້ຈະພັກຢູ່ເຮືອນ.'][idx%4]
   if idx%4 in (0,3):answer=json.dumps({'draft_lao':answer,'final_lao':answer},ensure_ascii=False)
-  obj={'modelVersion':'gemini-3.5-flash-lite','responseId':'r52mock'+str(idx),'candidates':[{'finishReason':'STOP','content':{'parts':[{'text':answer}]}}],'usageMetadata':{'promptTokenCount':100,'candidatesTokenCount':20,'totalTokenCount':120}}
+  obj={'modelVersion':'gemini-3.5-flash-lite','responseId':'alignmock'+str(idx),'candidates':[{'finishReason':'STOP','content':{'parts':[{'text':answer}]}}],'usageMetadata':{'promptTokenCount':100,'candidatesTokenCount':20,'totalTokenCount':120}}
   return r.fulfill(status=200,content_type='application/json',body=json.dumps(obj,ensure_ascii=False),headers={'Access-Control-Allow-Origin':'*'})
  if url=='https://api.openai.com/v1/responses':
   body=req.post_data_json;kind=prompt_path(body['instructions']);calls.append({'body':body,'path':kind,'key_present':req.headers.get('authorization','').startswith('Bearer sk-'),'endpoint':url})
@@ -113,8 +113,10 @@ with sync_playwright() as p:
  assert len(calls)==6
  print('Gemini 3.8 and 3.1 selector continuity PASS',flush=True)
  page.evaluate("document.getElementById('releaseNoticeOverlay')?.style.setProperty('display','none','important');document.getElementById('testEngineModal').hidden=false")
- page.locator('[data-test-engine="35r52"]').click()
- page.wait_for_function("window.__TEST_MODEL_CHOICE__==='35r52' && !!window.R52TestEngine")
+ assert page.locator('[data-test-engine="35r52"]').count()==0
+ assert page.locator('[data-test-engine="35r63align"]').count()==1
+ page.locator('[data-test-engine="35r63align"]').click()
+ page.wait_for_function("window.__TEST_MODEL_CHOICE__==='35r63align' && !!window.R63AlignTestEngine")
  assert page.evaluate("window.__TEST_FORWARD_MODEL__")==page.evaluate("window.__TEST_BACK_MODEL__")=='gemini-3.5-flash-lite'
  page.evaluate("document.getElementById('releaseNoticeOverlay')?.style.setProperty('display','none','important');localStorage.setItem('translator_primary_password','mock-gemini-key-unused')")
  assert page.evaluate('startUnifiedTranslator()')==True
@@ -123,25 +125,25 @@ with sync_playwright() as p:
  hf=page.locator('#husbandFrame').content_frame;hf.locator('#krInput').fill('비자 유효일이 내일부터야.');hf.locator('#krInput').evaluate('(e)=>e.blur()')
  page.evaluate("document.getElementById('husbandFrame').contentWindow.translateText()")
  page.wait_for_function("document.getElementById('husbandFrame').contentWindow.document.getElementById('backResult').innerText.includes('안녕 자기야')",timeout=10000)
- assert len(r52calls)==2 and r52calls[0]['contents'][0]['parts'][0]['text']=='비자가 내일부터 효력을 갖기 시작해.'
- assert r52calls[1]['contents'][0]['parts'][0]['text']=='ສະບາຍດີ ທີ່ຮັກ🙂'
+ assert len(aligncalls)==2 and aligncalls[0]['contents'][0]['parts'][0]['text']=='비자가 내일부터 효력을 갖기 시작해.'
+ assert aligncalls[1]['contents'][0]['parts'][0]['text']=='ສະບາຍດີ ທີ່ຮັກ🙂'
  page.evaluate("selectMode('wife')")
  page.wait_for_function("document.getElementById('wifeFrame').contentWindow.document.getElementById('loInput') && typeof document.getElementById('wifeFrame').contentWindow.translateText==='function'")
  wf=page.locator('#wifeFrame').content_frame;wf.locator('#loInput').fill('ມື້ນີ້ຈະພັກຢູ່ເຮືອນ.');wf.locator('#loInput').evaluate('(e)=>e.blur()')
  page.evaluate("document.getElementById('wifeFrame').contentWindow.translateText()")
  page.wait_for_function("document.getElementById('wifeFrame').contentWindow.document.getElementById('backResult').innerText.includes('ມື້ນີ້')",timeout=10000)
- assert len(r52calls)==4 and r52calls[3]['contents'][0]['parts'][0]['text']=='오늘은 집에서 쉴게.'
- assert all(x['generationConfig']['thinkingConfig']['thinkingLevel']=='MINIMAL' for x in r52calls)
- assert all(len(x['contents'])==1 and len(x['contents'][0]['parts'])==1 for x in r52calls)
+ assert len(aligncalls)==4 and aligncalls[3]['contents'][0]['parts'][0]['text']=='오늘은 집에서 쉴게.'
+ assert all(x['generationConfig']['thinkingConfig']['thinkingLevel']=='MINIMAL' for x in aligncalls)
+ assert all(len(x['contents'])==1 and len(x['contents'][0]['parts'])==1 for x in aligncalls)
  try:
-  page.wait_for_function("JSON.parse(localStorage.getItem('ko_lao_test_ab_log_v1')||'[]').filter(x=>x.engineVersion==='G35_R52' && x.backReturnedModel==='gemini-3.5-flash-lite').length===2",timeout=10000)
+  page.wait_for_function("JSON.parse(localStorage.getItem('ko_lao_test_ab_log_v1')||'[]').filter(x=>x.engineVersion==='G35_R63_ALIGN' && x.backReturnedModel==='gemini-3.5-flash-lite').length===2",timeout=10000)
  except Exception:
-  print('R52 local audit debug',page.evaluate("""() => JSON.parse(localStorage.getItem('ko_lao_test_ab_log_v1')||'[]').map(x=>({engine:x.engineVersion,model:x.forwardModel,mode:x.mode,status:x.status,forwardReturned:x.forwardReturnedModel,backReturned:x.backReturnedModel}))"""),'page errors',errors,flush=True)
+  print('ALIGN local audit debug',page.evaluate("""() => JSON.parse(localStorage.getItem('ko_lao_test_ab_log_v1')||'[]').map(x=>({engine:x.engineVersion,model:x.forwardModel,mode:x.mode,status:x.status,forwardReturned:x.forwardReturnedModel,backReturned:x.backReturnedModel}))"""),'page errors',errors,flush=True)
   raise
- records=page.evaluate("JSON.parse(localStorage.getItem('ko_lao_test_ab_log_v1')||'[]').filter(x=>x.engineVersion==='G35_R52')")
- assert all(x['forwardReturnedModel']==x['backReturnedModel']=='gemini-3.5-flash-lite' and len(x['r52Audit']['backs'])==1 for x in records)
- assert any(x['r52Audit']['first']['rule']=='VALIDITY_START_EXPLICIT' for x in records)
+ records=page.evaluate("JSON.parse(localStorage.getItem('ko_lao_test_ab_log_v1')||'[]').filter(x=>x.engineVersion==='G35_R63_ALIGN')")
+ assert all(x['forwardReturnedModel']==x['backReturnedModel']=='gemini-3.5-flash-lite' and len(x['r63AlignAudit']['backs'])==1 for x in records)
+ assert any(x['r63AlignAudit']['first']['rule']=='VALIDITY_START_EXPLICIT' for x in records)
  assert not [x for x in blocked if any(y in x['url'] for y in ['generateContent','gemini/generate','completions'])]
- print('R52 four-route mocked browser, independent BACK, and local log attribution PASS',flush=True)
- (OUT/'browser-results.json').write_text(json.dumps({'status':'PASS','mock_calls':len(calls),'r52_mock_calls':len(r52calls),'actual_model_calls':0,'checks':['four-path requests','first-only BACK','encrypted persistence','reload','key deletion','401 no fallback/retry','incomplete no BACK','no cleanup generation','key absent exports/srcdoc/localStorage','Gemini 3.8 and 3.1 selector continuity'],'vault':vault,'browser_errors':errors,'blocked_external_requests':blocked},ensure_ascii=False,indent=2))
+ print('ALIGN four-route mocked browser, independent BACK, and local log attribution PASS',flush=True)
+ (OUT/'browser-results.json').write_text(json.dumps({'status':'PASS','mock_calls':len(calls),'align_mock_calls':len(aligncalls),'actual_model_calls':0,'checks':['four-path requests','first-only BACK','encrypted persistence','reload','key deletion','401 no fallback/retry','incomplete no BACK','no cleanup generation','key absent exports/srcdoc/localStorage','Gemini 3.8 and 3.1 selector continuity'],'vault':vault,'browser_errors':errors,'blocked_external_requests':blocked},ensure_ascii=False,indent=2))
  print('errors',errors,flush=True);browser.close()
