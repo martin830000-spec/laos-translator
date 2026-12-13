@@ -1,4 +1,4 @@
-name: Cloud Run authorized readonly maintenance audit
+name: Cloud Run final readonly unchanged verification
 on:
   push:
     branches: [main]
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   readonly:
-    if: contains(github.event.head_commit.message, '[infra-readonly-20261213]')
+    if: contains(github.event.head_commit.message, '[infra-final-readonly-20261213]')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -92,74 +92,48 @@ jobs:
             url=re.sub(r'&pageToken=[^&]*','',url)+('&' if '?' in url else '?')+'pageToken='+urllib.parse.quote(nt)
             if pages>=100:return {'http':200,'items':vals,'complete':False,'page_cap':100}
            return {'http':200,'items':vals,'complete':True,'pages':pages}
-          now=datetime.datetime.now(datetime.timezone.utc);start=now-datetime.timedelta(days=30);iso=lambda d:d.isoformat().replace('+00:00','Z')
-          save('identity.json',{'project':P,'account':subprocess.check_output(['gcloud','auth','list','--filter=status:ACTIVE','--format=value(account)'],text=True).strip(),'started':iso(now),'model_posts':0,'service_writes':0})
-          provider='https://iam.googleapis.com/v1/projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/github-actions'
-          save('wif_provider.json',safe(api(provider)))
-          save('project_iam.json',safe(api('https://cloudresourcemanager.googleapis.com/v1/projects/'+P+':getIamPolicy',{})))
-          allservices=paged('https://run.googleapis.com/v2/projects/'+P+'/locations/-/services?pageSize=100','services');save('all_services.json',safe(allservices))
-          targets=[('lao-stt-relay-bkk','asia-southeast3'),('lao-stt-relay','asia-northeast3')]
-          for s in allservices.get('items',[]):
-           n=s.get('name','').split('/')
-           if n[-1] in ['memory-album-api','r4-adaptive-test']:targets.append((n[-1],n[-3]))
-          if not allservices.get('complete'):
-           targets += [(s,r) for s in ['memory-album-api','r4-adaptive-test'] for r in ['asia-northeast3','asia-southeast3']]
-          summ=[]
-          for svc,region in targets:
-           name=f'projects/{P}/locations/{region}/services/{svc}';base='https://run.googleapis.com/v2/'+name;key=region+'__'+svc
-           service=api(base);save(key+'__service.json',safe(service))
-           if service['http']!=200:continue
-           d=service['data'];revs=paged(base+'/revisions?pageSize=100','revisions');save(key+'__revisions.json',safe(revs));save(key+'__iam.json',safe(api(base+':getIamPolicy')))
-           perms=['run.services.get','run.services.update','run.revisions.get','run.revisions.list','run.services.getIamPolicy']
-           save(key+'__permissions.json',safe(api(base+':testIamPermissions',{'permissions':perms})))
-           v1=api(f'https://{region}-run.googleapis.com/apis/serving.knative.dev/v1/namespaces/{P}/services/{svc}');save(key+'__v1.json',safe(v1))
-           save(key+'__integrity.json',{'service_raw_sha256':sha(json.dumps(d,sort_keys=True,separators=(',',':')).encode()),'revisions_raw_sha256':sha(json.dumps(revs,sort_keys=True,separators=(',',':')).encode()),'sensitive_values_retained_in_cloud_only':True})
+          
+          EXPECTED={'asia-northeast3__lao-stt-relay': {'service_raw_sha256': '35dab82a0906269dd099299207f674b4de893e8f59ce4b0fe7b8e8fd6ef0754b', 'revisions_raw_sha256': '79ad456763d30bdc0d71a3b356370d23d958517225f09c2774ce3c6d0be7ae30', 'sensitive_values_retained_in_cloud_only': True}, 'asia-southeast3__lao-stt-relay-bkk': {'service_raw_sha256': '451cb671f386411a7f0d02777f5349f383ed699f6033efb4c8a8018375b8ac80', 'revisions_raw_sha256': 'b6c90178f546a6ff139ebf3859a833a1e5c4e6d06a4d1b1d0692bff0dc1203c1', 'sensitive_values_retained_in_cloud_only': True}}
+          checks=[]
+          for key,pin in EXPECTED.items():
+           region,svc=key.split('__');base='https://run.googleapis.com/v2/projects/'+P+'/locations/'+region+'/services/'+svc
+           a=api(base);rs=paged(base+'/revisions?pageSize=100','revisions')
+           assert a['http']==200 and rs['complete']
+           service_hash=sha(json.dumps(a['data'],sort_keys=True,separators=(',',':')).encode());revision_hash=sha(json.dumps(rs,sort_keys=True,separators=(',',':')).encode())
+           checks.append({'service':svc,'service_raw_sha256':service_hash,'revisions_raw_sha256':revision_hash,'service_unchanged':service_hash==pin['service_raw_sha256'],'revisions_unchanged':revision_hash==pin['revisions_raw_sha256'],'generation':a['data'].get('generation'),'etag':a['data'].get('etag'),'terminalCondition':a['data'].get('terminalCondition')})
+           save(key+'__service_after.json',safe(a));save(key+'__revisions_after.json',safe(rs))
            health=[]
-           for url in sorted(set([d.get('uri','')]+[x.get('uri','') for x in d.get('trafficStatuses',[])])):
+           for url in sorted(set([a['data'].get('uri','')]+[t.get('uri','') for t in a['data'].get('trafficStatuses',[])])):
             if not url:continue
-            t=time.monotonic()
             try:
-             with urllib.request.urlopen(urllib.request.Request(url.rstrip('/')+'/health'),timeout=20) as r:status=r.status
+             with urllib.request.urlopen(url+'/health',timeout=20) as q:status=q.status
             except urllib.error.HTTPError as e:status=e.code
             except Exception:status=0
-            health.append({'url':url,'path':'/health','anonymous_http':status,'elapsed_s':time.monotonic()-t,'body_discarded':True})
-           save(key+'__health.json',health)
-           summ.append({'service':svc,'region':region,'uri':d.get('uri'),'generation':d.get('generation'),'etag':d.get('etag'),'traffic':d.get('traffic'),'trafficStatuses':d.get('trafficStatuses'),'scaling':d.get('scaling'),'latestReadyRevision':d.get('latestReadyRevision'),'conditions':d.get('conditions'),'revisions_count':len(revs.get('items',[]))})
-           # Request logs: host/status/revision/day aggregates only; never retain query strings, bodies, IPs or user identities.
-           filt=f'resource.type="cloud_run_revision" AND resource.labels.service_name="{svc}" AND resource.labels.location="{region}" AND logName="projects/{P}/logs/run.googleapis.com%2Frequests" AND timestamp>="{iso(start)}"'
-           body={'resourceNames':['projects/'+P],'filter':filt,'pageSize':1000,'orderBy':'timestamp desc'};counts=collections.Counter();rows=0;missing=0;first=None;last=None;complete=False;pages=0
-           while pages<100:
-            lr=api('https://logging.googleapis.com/v2/entries:list',body);pages+=1
-            if lr['http']!=200:break
-            for e in lr['data'].get('entries',[]):
-             rows+=1;h=e.get('httpRequest',{});host=urllib.parse.urlsplit(h.get('requestUrl','')).hostname
-             if not host:missing+=1
-             ts=e.get('timestamp','');first=ts if first is None or ts<first else first;last=ts if last is None or ts>last else last
-             counts[(host or '[NOT_RECORDED]',e.get('resource',{}).get('labels',{}).get('revision_name',''),str(h.get('status')),ts[:10])]+=1
-            nt=lr['data'].get('nextPageToken')
-            if not nt:complete=True;break
-            body['pageToken']=nt
-           save(key+'__requests30d.json',{'http':lr['http'],'error':lr.get('error'),'complete':complete,'pages':pages,'rows':rows,'host_missing_rows':missing,'oldest':first,'newest':last,'requested_start':iso(start),'requested_end':iso(now),'counts':[{'host':a,'revision':b,'status':c,'day':d,'count':n} for (a,b,c,d),n in sorted(counts.items())],'zero_is_not_proof_if_host_missing_or_incomplete':True})
-           for metric,days in [('container/instance_count',2),('container/billable_instance_time',30),('request_count',30),('request_latencies',30),('container/cpu/utilizations',2)]:
-            filt=f'metric.type="run.googleapis.com/{metric}" AND resource.type="cloud_run_revision" AND resource.labels.service_name="{svc}" AND resource.labels.location="{region}"'
-            q=urllib.parse.urlencode({'filter':filt,'interval.startTime':iso(now-datetime.timedelta(days=days)),'interval.endTime':iso(now),'view':'FULL','pageSize':10000})
-            save(key+'__metric_'+metric.replace('/','_')+'.json',safe(paged(f'https://monitoring.googleapis.com/v3/projects/{P}/timeSeries?'+q,'timeSeries')))
-           # Audit events: do not retain request configuration or response bodies.
-           body={'resourceNames':['projects/'+P],'filter':f'protoPayload.serviceName="run.googleapis.com" AND protoPayload.resourceName:"{svc}" AND timestamp>="{iso(start)}"','pageSize':1000,'orderBy':'timestamp desc'}
-           lr=api('https://logging.googleapis.com/v2/entries:list',body)
-           save(key+'__changes30d.json',{'http':lr['http'],'error':lr.get('error'),'complete':lr.get('data',{}).get('nextPageToken') is None,'events':[{'timestamp':e.get('timestamp'),'method':e.get('protoPayload',{}).get('methodName'),'resource':e.get('protoPayload',{}).get('resourceName'),'status':e.get('protoPayload',{}).get('status')} for e in lr.get('data',{}).get('entries',[])]})
-          save('summary.json',summ)
-          files={p.name:p.read_bytes() for p in OUT.iterdir() if p.is_file()};manifest={n:{'bytes':len(b),'sha256':sha(b)} for n,b in sorted(files.items())};save('MANIFEST_SHA256.json',manifest)
+            health.append({'url':url,'anonymous_health_http':status})
+           save(key+'__health_after.json',health)
+          save('CONFIG_UNCHANGED.json',checks)
+          from concurrent.futures import ThreadPoolExecutor
+          def live(f):
+           try:
+            with urllib.request.urlopen(f['live_url'],timeout=30) as r:b=r.read();http=r.status
+            return {'url':f['live_url'],'http':http,'bytes':len(b),'sha256':sha(b),'unchanged':sha(b)==f['live_sha256']}
+           except Exception as e:return {'url':f['live_url'],'http':getattr(e,'code',0),'unchanged':False}
+          with ThreadPoolExecutor(max_workers=4) as pool:save('LIVE_FILES_AFTER.json',list(pool.map(live,[{'repo': 'laos-translator', 'path': 'diagnostic.html', 'git_blob': '0beb56d342c1244b14abc4574e509e4e55d100ab', 'source_bytes': 177936, 'source_sha256': 'a60249631332edde20059923f947ded47edc71ad1b383698a905e86a299745af', 'live_url': 'https://martin830000-spec.github.io/laos-translator/diagnostic.html', 'live_http': 200, 'live_bytes': 177936, 'live_sha256': 'a60249631332edde20059923f947ded47edc71ad1b383698a905e86a299745af', 'source_live_equal': True, 'hosts': [], 'tag_references': {}, 'service_worker_references': 0, 'localStorage_references': 8}, {'repo': 'laos-translator', 'path': 'r63-align-test-engine.js', 'git_blob': 'af28e4d90c76b91a9f3921fe5c9eaa3d5cb5d0ad', 'source_bytes': 91108, 'source_sha256': '91005b87ad8628ade8a14b296cea17f3bff76cdd249a2cec2dbde8ec1ae15ddd', 'live_url': 'https://martin830000-spec.github.io/laos-translator/r63-align-test-engine.js', 'live_http': 200, 'live_bytes': 91108, 'live_sha256': '91005b87ad8628ade8a14b296cea17f3bff76cdd249a2cec2dbde8ec1ae15ddd', 'source_live_equal': True, 'hosts': [], 'tag_references': {}, 'service_worker_references': 0, 'localStorage_references': 0}, {'repo': 'laos-translator', 'path': 'version.json', 'git_blob': '6a3a1361666a6fc737c07c1423a6f8b3727d9291', 'source_bytes': 417, 'source_sha256': '28677dc086601c3ce72597b8f29b1cbfc2d950bdba3f11d98849ba21c4488c53', 'live_url': 'https://martin830000-spec.github.io/laos-translator/version.json', 'live_http': 200, 'live_bytes': 417, 'live_sha256': '28677dc086601c3ce72597b8f29b1cbfc2d950bdba3f11d98849ba21c4488c53', 'source_live_equal': True, 'hosts': [], 'tag_references': {}, 'service_worker_references': 0, 'localStorage_references': 0}, {'repo': 'laos-translator', 'path': 'index.html', 'git_blob': 'f21791e4d0fe39e2b14e3408bcb328be7b3af248', 'source_bytes': 1427210, 'source_sha256': '080fb6d42484168af02a96a590bf346638fe2507d49054ec5af3c3f36d7ad176', 'live_url': 'https://martin830000-spec.github.io/laos-translator/index.html', 'live_http': 200, 'live_bytes': 1427210, 'live_sha256': '080fb6d42484168af02a96a590bf346638fe2507d49054ec5af3c3f36d7ad176', 'source_live_equal': True, 'hosts': ['lao-stt-relay-460077888071.asia-northeast3.run.app', 'lao-stt-relay-bkk-qliae2rhva-eu.a.run.app', 'lao-voice-route-test.3547412.workers.dev'], 'tag_references': {}, 'service_worker_references': 7, 'localStorage_references': 50}, {'repo': 'laos-translator', 'path': 'diagnostic-h2-simple-ab-20261017.html', 'git_blob': '7de99891f00a0062504805053cec6b72211f0008', 'source_bytes': 320459, 'source_sha256': '5b6f19fd01f6014b00a24140dc640dc3f7a715153c408888cd4716c58f9a3c38', 'live_url': 'https://martin830000-spec.github.io/laos-translator/diagnostic-h2-simple-ab-20261017.html', 'live_http': 200, 'live_bytes': 320459, 'live_sha256': '5b6f19fd01f6014b00a24140dc640dc3f7a715153c408888cd4716c58f9a3c38', 'source_live_equal': True, 'hosts': [], 'tag_references': {}, 'service_worker_references': 0, 'localStorage_references': 8}, {'repo': 'laos-translator', 'path': 'diagnostic-h2-20261010.html', 'git_blob': 'ec3c5e152b1e910e4af56994c725af19dd7fe396', 'source_bytes': 307783, 'source_sha256': 'f848db9971806940c7ad1d937df51473f50d68956b16383cbaa6562c5ad67c3a', 'live_url': 'https://martin830000-spec.github.io/laos-translator/diagnostic-h2-20261010.html', 'live_http': 200, 'live_bytes': 307783, 'live_sha256': 'f848db9971806940c7ad1d937df51473f50d68956b16383cbaa6562c5ad67c3a', 'source_live_equal': True, 'hosts': [], 'tag_references': {}, 'service_worker_references': 0, 'localStorage_references': 9}, {'repo': 'wife', 'path': 'diagnostic.html', 'git_blob': '7be15d7e74491136d2c758c7712a0c7fed034da5', 'source_bytes': 200160, 'source_sha256': '31e7e209a0db09fc2608850517b9c58fd840bc0028aa33f41d88d05d0fd1e698', 'live_url': 'https://martin830000-spec.github.io/wife/diagnostic.html', 'live_http': 200, 'live_bytes': 200160, 'live_sha256': '31e7e209a0db09fc2608850517b9c58fd840bc0028aa33f41d88d05d0fd1e698', 'source_live_equal': True, 'hosts': [], 'tag_references': {}, 'service_worker_references': 0, 'localStorage_references': 8}, {'repo': 'wife', 'path': 'version.json', 'git_blob': 'f31df4eaf1e507fd43966b5e9c4c9a9217a49573', 'source_bytes': 761, 'source_sha256': '51114a7da3d229f53a4f729b9e7dc4463f66f289dfd892aaad603e98cbc042cf', 'live_url': 'https://martin830000-spec.github.io/wife/version.json', 'live_http': 200, 'live_bytes': 761, 'live_sha256': '51114a7da3d229f53a4f729b9e7dc4463f66f289dfd892aaad603e98cbc042cf', 'source_live_equal': True, 'hosts': [], 'tag_references': {}, 'service_worker_references': 0, 'localStorage_references': 1}, {'repo': 'wife', 'path': 'index.html', 'git_blob': '7302332d807ef2078999bddb5784c2b94ba9524e', 'source_bytes': 1381447, 'source_sha256': '7902b5051c45aaa257c7e67a143da89c6dcf82a2a4927e194ffcb2826155b5d1', 'live_url': 'https://martin830000-spec.github.io/wife/index.html', 'live_http': 200, 'live_bytes': 1381447, 'live_sha256': '7902b5051c45aaa257c7e67a143da89c6dcf82a2a4927e194ffcb2826155b5d1', 'source_live_equal': True, 'hosts': ['lao-stt-relay-460077888071.asia-northeast3.run.app', 'lao-stt-relay-bkk-qliae2rhva-eu.a.run.app', 'lao-voice-route-test.3547412.workers.dev'], 'tag_references': {}, 'service_worker_references': 7, 'localStorage_references': 44}, {'repo': 'wife', 'path': 'diagnostic-h2-simple-ab-20261017.html', 'git_blob': 'f515fda91ffed904d0c2d462abe58fc7b5aa0f64', 'source_bytes': 320712, 'source_sha256': 'a1e6033a0b59a78a97176888db1f0ca303764880925e7440f317208aa705b146', 'live_url': 'https://martin830000-spec.github.io/wife/diagnostic-h2-simple-ab-20261017.html', 'live_http': 200, 'live_bytes': 320712, 'live_sha256': 'a1e6033a0b59a78a97176888db1f0ca303764880925e7440f317208aa705b146', 'source_live_equal': True, 'hosts': [], 'tag_references': {}, 'service_worker_references': 0, 'localStorage_references': 8}, {'repo': 'wife', 'path': 'diagnostic-h2-20261010.html', 'git_blob': '6166a821c4f7077f3aacac766adbd10226dbff80', 'source_bytes': 296727, 'source_sha256': '8ee2cd8134612210b0730b5c3ee94c43d7a7cb1eb81814d9b2edf54ca9d2709c', 'live_url': 'https://martin830000-spec.github.io/wife/diagnostic-h2-20261010.html', 'live_http': 200, 'live_bytes': 296727, 'live_sha256': '8ee2cd8134612210b0730b5c3ee94c43d7a7cb1eb81814d9b2edf54ca9d2709c', 'source_live_equal': True, 'hosts': [], 'tag_references': {}, 'service_worker_references': 0, 'localStorage_references': 8}])))
+          bucket='ko-lao-gemini35-tuning-460077888071'
+          for name in ['gemini35_r67_cumulative_abc512_20261213_draft/execution/FINAL_STATE.json','gemini35_r67_cumulative_abc512_20261213_draft/execution/COMPLETION_RECEIPT.json']:
+           save('protected_'+name.split('/')[-1],safe(api('https://storage.googleapis.com/storage/v1/b/'+bucket+'/o/'+urllib.parse.quote(name,safe=''))))
+          save('protection_scope.json',{'service_writes':0,'model_posts':0,'speech_posts':0,'data_writes':0,'iam_writes':0,'research_ledger_writes':0,'gcs_writes':0})
+          files={p.name:p.read_bytes() for p in OUT.iterdir() if p.is_file()};save('MANIFEST_SHA256.json',{n:{'bytes':len(b),'sha256':sha(b)} for n,b in sorted(files.items())})
           z=OUT.parent/'infra-before.zip'
           with zipfile.ZipFile(z,'w',zipfile.ZIP_DEFLATED) as f:
            for p in OUT.iterdir():f.write(p,p.name)
           subprocess.run(['openssl','cms','-encrypt','-binary','-aes-256-cbc','-in',str(z),'-out',str(OUT.parent/'infra-before.p7m'),'-outform','DER',str(OUT.parent/'transport_cert.pem')],check=True)
-          print(json.dumps({'status':'READONLY_COLLECTION_COMPLETE','services_read':len(summ),'model_posts':0,'service_writes':0,'encrypted_bytes':(OUT.parent/'infra-before.p7m').stat().st_size}))
+          print(json.dumps({'status':'FINAL_READONLY_COLLECTED','service_unchanged':all(c['service_unchanged'] for c in checks),'revisions_unchanged':all(c['revisions_unchanged'] for c in checks),'service_writes':0}))
           PYCODE
           python "$RUNNER_TEMP/readonly_audit.py"
       - uses: actions/upload-artifact@v4
         with:
-          name: cloudrun-readonly-encrypted-20261213
+          name: cloudrun-final-readonly-encrypted-20261213
           path: ${{ runner.temp }}/infra-before.p7m
           retention-days: 7
           if-no-files-found: error
