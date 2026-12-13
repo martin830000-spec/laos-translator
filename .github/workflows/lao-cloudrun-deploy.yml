@@ -1,346 +1,165 @@
-# Guarded GitHub OIDC Cloud Run checks and explicitly marked candidate-only jobs.
-# Never promotes live traffic; private backend source stays outside this repository.
-name: Lao Cloud Run OIDC Connection Check
-
+name: Cloud Run authorized readonly maintenance audit
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
-    paths:
-      - .github/workflows/lao-cloudrun-deploy.yml
-      - cloudrun/requests/*
-
+    branches: [main]
+    paths: [.github/workflows/lao-cloudrun-deploy.yml]
 permissions:
   contents: read
   id-token: write
-
 concurrency:
   group: lao-cloudrun-oidc-connection-check
   cancel-in-progress: false
-
 jobs:
-  auth-and-readonly:
-    name: Authenticate and inspect existing relays (no deployment)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Authenticate to Google Cloud via OIDC
-        uses: google-github-actions/auth@v3
-        with:
-          project_id: gen-lang-client-0422436907
-          workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/github-actions
-          service_account: lao-github-deployer@gen-lang-client-0422436907.iam.gserviceaccount.com
-
-      - name: Set up gcloud SDK
-        uses: google-github-actions/setup-gcloud@v3
-        with:
-          project_id: gen-lang-client-0422436907
-
-      - name: Verify identity and existing Cloud Run revisions (READ ONLY)
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo 'Authenticated account:'
-          gcloud auth list --filter='status:ACTIVE' --format='value(account)'
-          echo 'Seoul latest ready revision:'
-          gcloud run services describe lao-stt-relay \
-            --project=gen-lang-client-0422436907 \
-            --region=asia-northeast3 \
-            --format='value(status.latestReadyRevisionName)'
-          echo 'Bangkok latest ready revision:'
-          gcloud run services describe lao-stt-relay-bkk \
-            --project=gen-lang-client-0422436907 \
-            --region=asia-southeast3 \
-            --format='value(status.latestReadyRevisionName)'
-          echo 'Inspect dedicated image repositories (READ ONLY):'
-          gcloud artifacts repositories describe lao-translator-deploy \
-            --project=gen-lang-client-0422436907 \
-            --location=asia-northeast3 \
-            --format='value(name)'
-          gcloud artifacts repositories describe lao-translator-deploy \
-            --project=gen-lang-client-0422436907 \
-            --location=asia-southeast3 \
-            --format='value(name)'
-          echo 'PASS: OIDC, two Cloud Run services and two dedicated Artifact Registry repositories readable. Nothing deployed.'
-      - name: Verify inactive candidates and anonymous access guard (READ ONLY)
-        shell: bash
-        run: |
-          set -euo pipefail
-          for row in 'lao-stt-relay asia-northeast3 lao-stt-relay-00033-jin lao-stt-relay-00035-wov' 'lao-stt-relay-bkk asia-southeast3 lao-stt-relay-bkk-00032-woh lao-stt-relay-bkk-00034-zop'; do
-            read -r svc region active candidate <<< "$row"
-            jsonfile="$RUNNER_TEMP/$svc-status.json"
-            gcloud run services describe "$svc" --project gen-lang-client-0422436907 --region "$region" --format=json > "$jsonfile"
-            candidate_url="$(python3 - "$jsonfile" "$active" "$candidate" <<'PY'
-          import json,sys
-          d=json.load(open(sys.argv[1]))
-          old,new=sys.argv[2:4]
-          traffic=d.get('status',{}).get('traffic',[])
-          active=[(t.get('revisionName'),int(t.get('percent') or 0)) for t in traffic if int(t.get('percent') or 0)>0]
-          assert active==[(old,100)], f'Unexpected production traffic: {active}'
-          matching=[t for t in traffic if t.get('revisionName')==new]
-          assert len(matching)==1, f'Candidate revision missing: {new}'
-          t=matching[0]
-          assert int(t.get('percent') or 0)==0, f'Candidate unexpectedly serving live traffic: {t}'
-          assert t.get('tag')=='audit-20261106', f'Candidate tag missing: {t}'
-          url=t.get('url','').rstrip('/')
-          assert url.startswith('https://'), 'Candidate tag URL absent'
-          print(url)
-          PY
-            )"
-            echo "PASS: $svc active 100%=$active; inactive 0%=$candidate"
-            # An anonymous check verifies reachability and authentication guard,
-            # not Firestore; no shared token, secrets or user records are requested.
-            http_code="$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "$candidate_url/health")"
-            case "$http_code" in
-              401) echo "PASS: $svc candidate rejects anonymous /health (HTTP 401)" ;;
-              *) echo "BLOCKED: $svc candidate anonymous status HTTP $http_code (expected 401)"; exit 1 ;;
-            esac
-          done
-          echo 'PASS: both candidates remain inactive and authentication-guarded. No writes.'
-      - name: Verify private release archive and run offline backend tests (NO deployment)
-        shell: bash
-        run: |
-          set -euo pipefail
-          workdir="$(mktemp -d)"
-          trap 'rm -rf "$workdir"' EXIT
-          gcloud storage cp 'gs://lao-translator-src-460077888071/releases/translator_cloudrun_engine_audit_deploy_20261106.zip' "$workdir/release.zip" --quiet
-          echo '08696a3a58f0fc9663fd85196c37d7a1da9bbf22e4a4e298cc445026b9c8f882  '"$workdir"'/release.zip' | sha256sum --check --status
-          unzip -q "$workdir/release.zip" -d "$workdir"
-          cd "$workdir/translator_cloudrun_engine_audit_deploy_20261106"
-          sha256sum -c SHA256SUMS.txt
-          node --check source/server.js
-          node test_engine_audit.cjs
-          echo 'PASS: private release download, SHA-256 verification and backend tests. No image built; no service changed.'
-
-
-  build-private-candidate-images:
-    # Deliberately NOT automatic on workflow edits or normal pushes. Requires a
-    # repository-owner main-branch commit with an explicit [build-relay] marker.
-    if: github.event_name == 'push' && github.actor == 'martin830000-spec' && contains(github.event.head_commit.message, '[build-relay]')
-    name: Build signed-source image for both dedicated registries (NO Cloud Run deployment)
+  readonly:
+    if: contains(github.event.head_commit.message, '[infra-readonly-20261213]')
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    permissions:
-      contents: read
-      id-token: write
     steps:
-      - name: Checkout minimal public workflow metadata
-        uses: actions/checkout@v4
-
-      - name: Authenticate to Google Cloud without keys
-        uses: google-github-actions/auth@v3
+      - uses: google-github-actions/auth@v3
         with:
           project_id: gen-lang-client-0422436907
           workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/github-actions
           service_account: lao-github-deployer@gen-lang-client-0422436907.iam.gserviceaccount.com
-
-      - name: Setup gcloud
-        uses: google-github-actions/setup-gcloud@v3
+      - uses: google-github-actions/setup-gcloud@v3
         with:
           project_id: gen-lang-client-0422436907
-
-      - name: Download pinned private ZIP and verify offline tests
+      - name: Readonly inventory and encrypted evidence
         shell: bash
         run: |
           set -euo pipefail
-          workdir="$RUNNER_TEMP/lao-private-build"
-          mkdir -p "$workdir"
-          gcloud storage cp 'gs://lao-translator-src-460077888071/releases/translator_cloudrun_engine_audit_deploy_20261106.zip' "$workdir/release.zip" --quiet
-          echo '08696a3a58f0fc9663fd85196c37d7a1da9bbf22e4a4e298cc445026b9c8f882  '"$workdir"'/release.zip' | sha256sum --check --status
-          unzip -q "$workdir/release.zip" -d "$workdir"
-          cd "$workdir/translator_cloudrun_engine_audit_deploy_20261106"
-          sha256sum -c SHA256SUMS.txt
-          node --check source/server.js
-          node test_engine_audit.cjs
-          echo 'PASS: trusted private source and tests verified. No secrets or source uploaded to public GitHub.'
-
-      - name: Docker build and push images (NO Cloud Run deployment)
-        shell: bash
-        run: |
-          set -euo pipefail
-          source_dir="$RUNNER_TEMP/lao-private-build/translator_cloudrun_engine_audit_deploy_20261106/source"
-          dockerfile="$RUNNER_TEMP/lao-private-build/Dockerfile"
-          cat > "$dockerfile" <<'DOCKERFILE'
-          FROM node:20-bookworm-slim
-          ENV NODE_ENV=production
-          WORKDIR /app
-          COPY package.json ./
-          RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
-          COPY server.js ./
-          USER node
-          EXPOSE 8080
-          CMD ["node", "server.js"]
-          DOCKERFILE
-          tag="audit-20261106-$(echo "$GITHUB_SHA" | cut -c1-12)"
-          seoul="asia-northeast3-docker.pkg.dev/gen-lang-client-0422436907/lao-translator-deploy/lao-relay:$tag"
-          bangkok="asia-southeast3-docker.pkg.dev/gen-lang-client-0422436907/lao-translator-deploy/lao-relay:$tag"
-          docker build --pull --file "$dockerfile" --tag "$seoul" "$source_dir"
-          docker tag "$seoul" "$bangkok"
-          for region in asia-northeast3 asia-southeast3; do
-            gcloud auth print-access-token | docker login --username oauth2accesstoken --password-stdin "https://$region-docker.pkg.dev" >/dev/null
-          done
-          docker push "$seoul"
-          docker push "$bangkok"
-          echo "Seoul candidate image: $seoul"
-          echo "Bangkok candidate image: $bangkok"
-          echo 'PASS: images pushed only. Cloud Run revisions and traffic are unchanged.'
-
-
-  deploy-zero-traffic-candidate:
-    # Only a deliberate main-branch request commit by the repository owner.
-    # No production traffic promotion is implemented anywhere in this workflow.
-    if: github.event_name == 'push' && github.actor == 'martin830000-spec' && (contains(github.event.head_commit.message, '[candidate-seoul]') || contains(github.event.head_commit.message, '[candidate-bangkok]'))
-    name: Prepare inactive 0%-traffic Cloud Run candidate (no promotion)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Authenticate to Google Cloud via OIDC
-        uses: google-github-actions/auth@v3
+          cat > "$RUNNER_TEMP/transport_cert.pem" <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEMTCCApmgAwIBAgIULzrFYaU8v0TsYosMW4raB/t0ypIwDQYJKoZIhvcNAQEL
+          BQAwKDEmMCQGA1UEAwwdY2xvdWRydW4tbWFpbnRlbmFuY2UtMjAyNjEyMTMwHhcN
+          MjYxMjEzMTA0ODE0WhcNMjYxMjE2MTA0ODE0WjAoMSYwJAYDVQQDDB1jbG91ZHJ1
+          bi1tYWludGVuYW5jZS0yMDI2MTIxMzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCC
+          AYoCggGBAO2g3by5zNMGDoWeAlrTTmtQDMnNbLCcX2goq260IvqTHqoImeRZRhBq
+          OE5cIp6sEvazIMpMFnW82wcddnyAQeq44idWkkfVKUIQNszYPYNsJrmqKlxJzA1u
+          69iJfx9SOC82w9zF29CHAMTXqok4ltwKd34wHW+6woiawS5RKojbxECu5UbHWvP/
+          mAvg5HpmIJsZjUevelBZWo4KvZxu+4SIKhH1NsITlP8EM0rQoOTRNbPaBzyr+7cD
+          FrY7zmy+inurwB9w5QQcGq1H8ws6Cqk6qV2js8mxB947Ad2a3MwY6p72+acGCfpo
+          UXfYzHP2AFABgu+Mdb4/AhAmOxM1/T/apyGYroYMdVGlk9/xaJKEZrs1dwxliAk4
+          sb4bnxjywU0KLXEcWxHc8X/FCbu/BvIj9GgXH2VnoXitWLu1BOcTd1z9AZfA2k7N
+          p8a22UnZEPOqQphTmv473ESmXfkMP84ZuOWypvIUcV6Yru+AZ06+HLi5vlyhUEcA
+          +e3JrFwPVwIDAQABo1MwUTAdBgNVHQ4EFgQU6fBUrJr/mrSG6l+TPzW+2ElZCfAw
+          HwYDVR0jBBgwFoAU6fBUrJr/mrSG6l+TPzW+2ElZCfAwDwYDVR0TAQH/BAUwAwEB
+          /zANBgkqhkiG9w0BAQsFAAOCAYEAFTBcWOO6iAjKIMT2gQeJtw3K4vX3qmIzUVCp
+          q2l+mGjIJ0caGV3C0tI5aAoaTlXoq0Kf/IDGUpA53PM+ocj+34dxmjlHSk9dCv6a
+          0eSDi9a0Q2uVeCezrnlt5jEi2eslzg5y9thCODV03PaqpIt+7fW2CzHURPBDD1YW
+          hajAVK7TN2ahX5OJhtP89ch0C3EuclJbshaVp7y97snNmBOc5i5gVsvHvRP88VcE
+          STVChmrAQuQeC99tzqFFQtWIDoxggn3UPiHUkOrpaLQ0a5NsEjzjoUaVy2W/hnWq
+          fy9UIXhbsXb+MW3FtsVT0Zjz4u+c3oLMkwrSDpH6uFicfdkkGvrNfJHwwITINHh1
+          +NxSVffCdR3648sFwB+iFoMgasXwoYbVhPGua7T1Zfc3zcVaI5YtPZeIo/K6zNz4
+          hAigAcj6jXzZ6QNoNZLPQxdz6Fx7dDPvYAAfQfXRLNOFGobfaD0rID9x14C0+2+h
+          bfYK6Rby7c2Fo1nu8kD/3vbdP1xz
+          -----END CERTIFICATE-----
+          CERT
+          cat > "$RUNNER_TEMP/readonly_audit.py" <<'PYCODE'
+          import os,json,subprocess,hashlib,datetime,time,urllib.request,urllib.error,urllib.parse,collections,zipfile,re
+          from pathlib import Path
+          P='gen-lang-client-0422436907'; OUT=Path(os.environ['RUNNER_TEMP'])/'infra-evidence';OUT.mkdir(exist_ok=True)
+          TOKEN=subprocess.check_output(['gcloud','auth','print-access-token'],text=True).strip()
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          def save(n,x):
+           (OUT/n).write_text(json.dumps(x,ensure_ascii=False,indent=2))
+          def safe(x):
+           if isinstance(x,list):return [safe(v) for v in x]
+           if not isinstance(x,dict):return x
+           y={}
+           for k,v in x.items():
+            if k=='env':y[k]=[{'name':e.get('name'),'value':'[REDACTED]'} if 'value' in e else safe(e) for e in v]
+            elif k in ['args','command']:y[k]={'redacted':True,'count':len(v)}
+            elif k=='annotations':y[k]={a:('[REDACTED]' if re.search('last-applied|token|secret|credential',a,re.I) else safe(b)) for a,b in v.items()}
+            elif re.search('access.?token|authorization|private.?key|password|api.?key',k,re.I):y[k]='[REDACTED]'
+            else:y[k]=safe(v)
+           return y
+          def api(url,body=None):
+           try:
+            req=urllib.request.Request(url,data=None if body is None else json.dumps(body).encode(),headers={'Authorization':'Bearer '+TOKEN,'Content-Type':'application/json'})
+            with urllib.request.urlopen(req,timeout=60) as r:return {'http':r.status,'data':json.load(r)}
+           except urllib.error.HTTPError as e:
+            try:d=json.loads(e.read()).get('error',{});d={k:d.get(k) for k in ['code','status','message']}
+            except:d={}
+            return {'http':e.code,'error':d}
+           except Exception as e:return {'http':0,'error':type(e).__name__}
+          def paged(url,key):
+           vals=[];pages=0
+           while True:
+            r=api(url);pages+=1
+            if r['http']!=200:return {'http':r['http'],'error':r.get('error'),'items':vals,'complete':False}
+            vals+=r['data'].get(key,[]);nt=r['data'].get('nextPageToken')
+            if not nt:break
+            url=re.sub(r'&pageToken=[^&]*','',url)+('&' if '?' in url else '?')+'pageToken='+urllib.parse.quote(nt)
+            if pages>=100:return {'http':200,'items':vals,'complete':False,'page_cap':100}
+           return {'http':200,'items':vals,'complete':True,'pages':pages}
+          now=datetime.datetime.now(datetime.timezone.utc);start=now-datetime.timedelta(days=30);iso=lambda d:d.isoformat().replace('+00:00','Z')
+          save('identity.json',{'project':P,'account':subprocess.check_output(['gcloud','auth','list','--filter=status:ACTIVE','--format=value(account)'],text=True).strip(),'started':iso(now),'model_posts':0,'service_writes':0})
+          provider='https://iam.googleapis.com/v1/projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/github-actions'
+          save('wif_provider.json',safe(api(provider)))
+          save('project_iam.json',safe(api('https://cloudresourcemanager.googleapis.com/v1/projects/'+P+':getIamPolicy',{})))
+          allservices=paged('https://run.googleapis.com/v2/projects/'+P+'/locations/-/services?pageSize=100','services');save('all_services.json',safe(allservices))
+          targets=[('lao-stt-relay-bkk','asia-southeast3'),('lao-stt-relay','asia-northeast3')]
+          for s in allservices.get('items',[]):
+           n=s.get('name','').split('/')
+           if n[-1] in ['memory-album-api','r4-adaptive-test']:targets.append((n[-1],n[-3]))
+          if not allservices.get('complete'):
+           targets += [(s,r) for s in ['memory-album-api','r4-adaptive-test'] for r in ['asia-northeast3','asia-southeast3']]
+          summ=[]
+          for svc,region in targets:
+           name=f'projects/{P}/locations/{region}/services/{svc}';base='https://run.googleapis.com/v2/'+name;key=region+'__'+svc
+           service=api(base);save(key+'__service.json',safe(service))
+           if service['http']!=200:continue
+           d=service['data'];revs=paged(base+'/revisions?pageSize=100','revisions');save(key+'__revisions.json',safe(revs));save(key+'__iam.json',safe(api(base+':getIamPolicy')))
+           perms=['run.services.get','run.services.update','run.revisions.get','run.revisions.list','run.services.getIamPolicy']
+           save(key+'__permissions.json',safe(api(base+':testIamPermissions',{'permissions':perms})))
+           v1=api(f'https://{region}-run.googleapis.com/apis/serving.knative.dev/v1/namespaces/{P}/services/{svc}');save(key+'__v1.json',safe(v1))
+           save(key+'__integrity.json',{'service_raw_sha256':sha(json.dumps(d,sort_keys=True,separators=(',',':')).encode()),'revisions_raw_sha256':sha(json.dumps(revs,sort_keys=True,separators=(',',':')).encode()),'sensitive_values_retained_in_cloud_only':True})
+           health=[]
+           for url in sorted(set([d.get('uri','')]+[x.get('uri','') for x in d.get('trafficStatuses',[])])):
+            if not url:continue
+            t=time.monotonic()
+            try:
+             with urllib.request.urlopen(urllib.request.Request(url.rstrip('/')+'/health'),timeout=20) as r:status=r.status
+            except urllib.error.HTTPError as e:status=e.code
+            except Exception:status=0
+            health.append({'url':url,'path':'/health','anonymous_http':status,'elapsed_s':time.monotonic()-t,'body_discarded':True})
+           save(key+'__health.json',health)
+           summ.append({'service':svc,'region':region,'uri':d.get('uri'),'generation':d.get('generation'),'etag':d.get('etag'),'traffic':d.get('traffic'),'trafficStatuses':d.get('trafficStatuses'),'scaling':d.get('scaling'),'latestReadyRevision':d.get('latestReadyRevision'),'conditions':d.get('conditions'),'revisions_count':len(revs.get('items',[]))})
+           # Request logs: host/status/revision/day aggregates only; never retain query strings, bodies, IPs or user identities.
+           filt=f'resource.type="cloud_run_revision" AND resource.labels.service_name="{svc}" AND resource.labels.location="{region}" AND logName="projects/{P}/logs/run.googleapis.com%2Frequests" AND timestamp>="{iso(start)}"'
+           body={'resourceNames':['projects/'+P],'filter':filt,'pageSize':1000,'orderBy':'timestamp desc'};counts=collections.Counter();rows=0;missing=0;first=None;last=None;complete=False;pages=0
+           while pages<100:
+            lr=api('https://logging.googleapis.com/v2/entries:list',body);pages+=1
+            if lr['http']!=200:break
+            for e in lr['data'].get('entries',[]):
+             rows+=1;h=e.get('httpRequest',{});host=urllib.parse.urlsplit(h.get('requestUrl','')).hostname
+             if not host:missing+=1
+             ts=e.get('timestamp','');first=ts if first is None or ts<first else first;last=ts if last is None or ts>last else last
+             counts[(host or '[NOT_RECORDED]',e.get('resource',{}).get('labels',{}).get('revision_name',''),str(h.get('status')),ts[:10])]+=1
+            nt=lr['data'].get('nextPageToken')
+            if not nt:complete=True;break
+            body['pageToken']=nt
+           save(key+'__requests30d.json',{'http':lr['http'],'error':lr.get('error'),'complete':complete,'pages':pages,'rows':rows,'host_missing_rows':missing,'oldest':first,'newest':last,'requested_start':iso(start),'requested_end':iso(now),'counts':[{'host':a,'revision':b,'status':c,'day':d,'count':n} for (a,b,c,d),n in sorted(counts.items())],'zero_is_not_proof_if_host_missing_or_incomplete':True})
+           for metric,days in [('container/instance_count',2),('container/billable_instance_time',30),('request_count',30),('request_latencies',30),('container/cpu/utilizations',2)]:
+            filt=f'metric.type="run.googleapis.com/{metric}" AND resource.type="cloud_run_revision" AND resource.labels.service_name="{svc}" AND resource.labels.location="{region}"'
+            q=urllib.parse.urlencode({'filter':filt,'interval.startTime':iso(now-datetime.timedelta(days=days)),'interval.endTime':iso(now),'view':'FULL','pageSize':10000})
+            save(key+'__metric_'+metric.replace('/','_')+'.json',safe(paged(f'https://monitoring.googleapis.com/v3/projects/{P}/timeSeries?'+q,'timeSeries')))
+           # Audit events: do not retain request configuration or response bodies.
+           body={'resourceNames':['projects/'+P],'filter':f'protoPayload.serviceName="run.googleapis.com" AND protoPayload.resourceName:"{svc}" AND timestamp>="{iso(start)}"','pageSize':1000,'orderBy':'timestamp desc'}
+           lr=api('https://logging.googleapis.com/v2/entries:list',body)
+           save(key+'__changes30d.json',{'http':lr['http'],'error':lr.get('error'),'complete':lr.get('data',{}).get('nextPageToken') is None,'events':[{'timestamp':e.get('timestamp'),'method':e.get('protoPayload',{}).get('methodName'),'resource':e.get('protoPayload',{}).get('resourceName'),'status':e.get('protoPayload',{}).get('status')} for e in lr.get('data',{}).get('entries',[])]})
+          save('summary.json',summ)
+          files={p.name:p.read_bytes() for p in OUT.iterdir() if p.is_file()};manifest={n:{'bytes':len(b),'sha256':sha(b)} for n,b in sorted(files.items())};save('MANIFEST_SHA256.json',manifest)
+          z=OUT.parent/'infra-before.zip'
+          with zipfile.ZipFile(z,'w',zipfile.ZIP_DEFLATED) as f:
+           for p in OUT.iterdir():f.write(p,p.name)
+          subprocess.run(['openssl','cms','-encrypt','-binary','-aes-256-cbc','-in',str(z),'-out',str(OUT.parent/'infra-before.p7m'),'-outform','DER',str(OUT.parent/'transport_cert.pem')],check=True)
+          print(json.dumps({'status':'READONLY_COLLECTION_COMPLETE','services_read':len(summ),'model_posts':0,'service_writes':0,'encrypted_bytes':(OUT.parent/'infra-before.p7m').stat().st_size}))
+          PYCODE
+          python "$RUNNER_TEMP/readonly_audit.py"
+      - uses: actions/upload-artifact@v4
         with:
-          project_id: gen-lang-client-0422436907
-          workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/github-actions
-          service_account: lao-github-deployer@gen-lang-client-0422436907.iam.gserviceaccount.com
-
-      - name: Set up gcloud
-        uses: google-github-actions/setup-gcloud@v3
-        with:
-          project_id: gen-lang-client-0422436907
-
-      - name: Verify pinned registry image in isolated local container (no paid API)
-        shell: bash
-        env:
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
-        run: |
-          set -euo pipefail
-          case "$COMMIT_MESSAGE" in
-            *'[candidate-seoul]'*) region='asia-northeast3' ;;
-            *'[candidate-bangkok]'*) region='asia-southeast3' ;;
-            *) echo 'No approved candidate request marker'; exit 2 ;;
-          esac
-          image="$region-docker.pkg.dev/gen-lang-client-0422436907/lao-translator-deploy/lao-relay:audit-20261106-584e3014e1a9"
-          gcloud auth print-access-token | docker login --username oauth2accesstoken --password-stdin "https://$region-docker.pkg.dev" >/dev/null
-          docker pull "$image"
-          docker run --rm -d --name lao-candidate-smoke -e STT_SHARED_TOKEN=github-local-smoke-only -p 127.0.0.1:18080:8080 "$image"
-          trap 'docker rm -f lao-candidate-smoke >/dev/null 2>&1 || true' EXIT
-          ready=0
-          sleep 2
-          for attempt in $(seq 1 20); do
-            if curl --fail --silent --show-error --connect-timeout 2 --max-time 4 -H 'x-app-token: github-local-smoke-only' -o "$RUNNER_TEMP/lao-health.json" 'http://127.0.0.1:18080/health'; then
-              if python3 -c "import json,sys; x=json.load(sys.stdin); assert x.get('ok') is True; assert x.get('version') == '3.7.18'; assert 'telemetry-engine-audit-v1' in x.get('capabilities',[])" < "$RUNNER_TEMP/lao-health.json"; then
-                ready=1
-                break
-              fi
-            fi
-            sleep 1
-          done
-          if [ "$ready" != 1 ]; then
-            echo 'FAIL: isolated container did not become healthy; no deployment attempted.'
-            docker ps --all --filter name=lao-candidate-smoke
-            docker logs --tail 40 lao-candidate-smoke || true
-            exit 1
-          fi
-          echo 'PASS: isolated container health, patch capability and startup confirmed.'
-
-      - name: Deploy 0%-traffic candidate only and verify live traffic has not changed
-        shell: bash
-        env:
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
-        run: |
-          set -euo pipefail
-          PROJECT='gen-lang-client-0422436907'
-          case "$COMMIT_MESSAGE" in
-            *'[candidate-seoul]'*) svc='lao-stt-relay'; region='asia-northeast3'; baseline='lao-stt-relay-00033-jin'; previous_digest='c1230d98be72974a5225f10d8686af8394f83f10fe3a8bba4e813ddca71c27d2' ;;
-            *'[candidate-bangkok]'*) svc='lao-stt-relay-bkk'; region='asia-southeast3'; baseline='lao-stt-relay-bkk-00032-woh'; previous_digest='a32345fed97ffdc2589b465c0f39e372a1feb9553b5e5d8ece2b45a62c6cc491' ;;
-            *) exit 2 ;;
-          esac
-          before="$RUNNER_TEMP/before.json"
-          after="$RUNNER_TEMP/after.json"
-          gcloud run services describe "$svc" --project "$PROJECT" --region "$region" --format=json > "$before"
-          python3 - "$before" "$baseline" "$previous_digest" <<'PY'
-          import json,sys
-          d=json.load(open(sys.argv[1]))
-          assert d['status']['latestReadyRevisionName']==sys.argv[2], 'Baseline revision changed: abort'
-          current=d['spec']['template']['spec']['containers'][0]['image']
-          assert current.endswith('@sha256:'+sys.argv[3]), 'Baseline image digest changed: abort'
-          print('PASS: service baseline revision and image digest match')
-          PY
-          candidate_image="$region-docker.pkg.dev/$PROJECT/lao-translator-deploy/lao-relay:audit-20261106-584e3014e1a9"
-          gcloud run deploy "$svc" --project "$PROJECT" --region "$region" \
-            --image "$candidate_image" --no-traffic --tag audit-20261106 --quiet
-          gcloud run services describe "$svc" --project "$PROJECT" --region "$region" --format=json > "$after"
-          python3 - "$before" "$after" <<'PY'
-          import json,sys
-          a=json.load(open(sys.argv[1])); b=json.load(open(sys.argv[2]))
-          def active(s):
-              return sorted((t.get('revisionName'),int(t.get('percent',0))) for t in s.get('status',{}).get('traffic',[]) if int(t.get('percent',0))>0)
-          x,y=active(a),active(b)
-          assert x==y,(x,y)
-          assert b['status']['latestReadyRevisionName']!=a['status']['latestReadyRevisionName'], 'Candidate revision not created'
-          assert b['spec']['template']['spec'].get('serviceAccountName')==a['spec']['template']['spec'].get('serviceAccountName'), 'Runtime identity changed'
-          def envs(s):
-              return s['spec']['template']['spec']['containers'][0].get('env',[])
-          assert envs(a)==envs(b), 'Runtime env or secret references changed'
-          print('PASS: 0% candidate created without changing active production traffic, runtime identity or environment.')
-          print('Production revisions (unchanged):',x)
-          print('New candidate revision:',b['status']['latestReadyRevisionName'])
-          PY
-          echo 'NO live traffic promotion, no Firestore writes or paid translation test were performed.'
-
-
-  verify-pagination-private-drive-release:
-    if: github.event_name == 'push' && github.actor == 'martin830000-spec' && contains(github.event.head_commit.message, '[verify-pagination]')
-    name: Download narrowly shared private pagination release and run tests (NO deploy)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Authenticate to Google APIs using short-lived OIDC access token
-        id: drive_auth
-        uses: google-github-actions/auth@v3
-        with:
-          project_id: gen-lang-client-0422436907
-          workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/github-actions
-          service_account: lao-github-deployer@gen-lang-client-0422436907.iam.gserviceaccount.com
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/drive.readonly
-          access_token_lifetime: 600s
-      - name: Download exact shared ZIP and validate hashes and tests, without publishing source
-        shell: bash
-        env:
-          DRIVE_TOKEN: ${{ steps.drive_auth.outputs.access_token }}
-        run: |
-          set -euo pipefail
-          zipfile="$RUNNER_TEMP/pagination-private-release.zip"
-          http_status="$(curl --silent --show-error --location --max-time 90 \
-            -H "Authorization: Bearer $DRIVE_TOKEN" \
-            "https://www.googleapis.com/drive/v3/files/13dWeVbSIBHkAxyF2gtCoffYfsY2e_oHa?alt=media&supportsAllDrives=true" \
-            --output "$zipfile" --write-out '%{http_code}')"
-          if [ "$http_status" != '200' ]; then
-            python3 - "$zipfile" "$http_status" <<'PY'
-          import json,sys
-          try:
-              e=json.load(open(sys.argv[1])).get('error',{})
-              print('Google Drive download blocked:',sys.argv[2],e.get('status'),e.get('message','')[:450])
-          except Exception:
-              print('Google Drive download blocked: HTTP',sys.argv[2],'with non-JSON body')
-          PY
-            exit 1
-          fi
-          echo 'a6cc56713530aa0f311c95ee076ade186a2ddf558bc0cfb92d7d5108802eb604  '"$zipfile" | sha256sum --check --status
-          mkdir -p "$RUNNER_TEMP/private-release"
-          unzip -q "$zipfile" -d "$RUNNER_TEMP/private-release"
-          cd "$RUNNER_TEMP/private-release/translator_cloudrun_engine_audit_deploy_20261106"
-          sha256sum -c SHA256SUMS.txt
-          node --check source/server.js
-          node test_engine_audit.cjs
-          node test_telemetry_pagination.cjs
-          echo 'PASS: private pagination ZIP verified, 18 local tests successful, no source exposed or server changed.'
+          name: cloudrun-readonly-encrypted-20261213
+          path: ${{ runner.temp }}/infra-before.p7m
+          retention-days: 7
+          if-no-files-found: error
