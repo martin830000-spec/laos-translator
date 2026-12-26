@@ -1,52 +1,71 @@
-name: Gemini 3.5 V2 Recovery Controlled TEST
-"on":
+name: R129 TEST TRANSPORT bounded
+'on':
   push:
-    branches: [research/gemini35-tuning-test]
-    paths: [.github/workflows/gemini35-tuning-test.yml]
+    branches:
+    - research/gemini35-tuning-test
+    paths:
+    - .github/workflows/gemini35-tuning-test.yml
 permissions:
   contents: read
 concurrency:
   group: gemini35-sft-v2-pilot1-20261116
   cancel-in-progress: false
 jobs:
-  v2-recovery:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt == 1 }}
+  r129:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/research/gemini35-tuning-test' && github.run_attempt
+      == 1 }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
     env:
-      V2_MODE: "CLOSED"
-      ENABLE_TUNING: "false"
-      ENABLE_GENERATION: "false"
+      R129_MODE: TRANSPORT
+      OWNER_CERT: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVJVENDQW9tZ0F3SUJBZ0lVVG9WOUF5a3pscVVlQzdGWWZCcExZV0RRQ3U4d0RRWUpLb1pJaHZjTkFRRUwKQlFBd0lERWVNQndHQTFVRUF3d1ZVakV5T1NCd2NtbDJZWFJsSUdWMmFXUmxibU5sTUI0WERUSTJNVEl5TmpJeQpNall5TUZvWERUSTJNVEl5T1RJeU1qWXlNRm93SURFZU1Cd0dBMVVFQXd3VlVqRXlPU0J3Y21sMllYUmxJR1YyCmFXUmxibU5sTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUF1VTVtQzBlUUlVWmEKTGZTVUovV2d4Z0JKMnlycnBhclBnM0hpSWxUUlEwRmRBSVlLdzV2V29zOUFoenU4UjVYRGRMbWIrbHYrSDkvdApoM0wyUjkxWmVFcmNSRDZ0UGxvU2JubVdSKzhmalg1QTd1VngwMVBCOG9tV2RBdkFFOGhQQngrNlJUeUFxWE13CjRpSkE4Vlh6RWw0c3BoTVF5alRFTit5UTRxZjRBVHBUNHB2VE9wR25yL3N3Rkw5RUYxZ00vbkR5VFl0WlBPUVUKZWc4ZkxsT0tZYzJVZTdybW03YTZRbFYyNk5ydjA2aWdneS9vYjU5Q2dKbTBkZWVESUpUNnVuaUlEY3ZzQmdyVgpxSWs4WTNvUi8xZFlaR0dpUkw3d3E4WFlLa082VjhUc3dCU29ZWGtjNnZybERiTjBCT1gyMndTSGhaczNGNHNWCnNyVzFaaW1wdHhuQ1dRUUhwbFlNZlpZS0UzUTdlYi9CZXgwV3NCZEF6dnlYYlpsYStCbTRtb2x0SUE0dVZqZ24KTkxHSHJrNGk2N3Y3cWNaOUhNY3NBZzZlY3ZELzFDOEx3bkVNalNGR3M3T1Z4dWErSWtRdW8yZWVmc3BVZ2ZHVApnZi9yc2QrZERaQlowS2djdzJiV1RkSGdiNHNJWS9CcWNJTWp1T3RCTzZtaVUyamY5MkE1QWdNQkFBR2pVekJSCk1CMEdBMVVkRGdRV0JCVC9JUGJFb0tBeWFMcGl1Ry92WEMrb0hVUHM2akFmQmdOVkhTTUVHREFXZ0JUL0lQYkUKb0tBeWFMcGl1Ry92WEMrb0hVUHM2akFQQmdOVkhSTUJBZjhFQlRBREFRSC9NQTBHQ1NxR1NJYjNEUUVCQ3dVQQpBNElCZ1FCRll1VXBTNFQwVWNNS2poVTBlQUt0T1hyMnhSYjVDbUgvUHRsemNxMVRoU1ZBN2ZWb09rTjh5Q2hXCmk3eWRlVXA1YUQyRGVxWUNrMVdBVkxRaWs0VVJLMFFIRERQT3RyOVZTQkVqN29pOXNFTXR4NG1pM2NRcy9Pa2sKaWxqbGdQRFZuQmluRk9va1NUSjFDRTI0UkhmK0t4UkM4MnhjbmpJVVQyaFp6NnpPVzRoN3kvOU00THlxTE96UwpTd09VQVZRdnZyRkRLUnh3QlBqRXZyK1ZQU0hhK2c2NDNGcmpObmlzaytBdUZ4Yk9ZVWhSUVVKcDhWM1JHdXBKCnhKSmYvWVowR3hFRnVRd3I5dkQvNUpOeU82VjliWkVNMWNHK2ZmYlhLUmM3cmwrZkRWWFVvcS9HVWlkUGo4K28KZm1nZDRDZENzdGNmblNvNXBadW93S203eHZBTGk3Zlg5UUtncGdpRjNsL3J2R3dKaThhZy9ZOWwwSUo3WUEycQpPMmtSdjJBZWV4WlVMZnhyUU1yaW9UVE9CUlF0ajZTblN5QWI2OHU2ZFI3QzJML29zN0dRa0FvNVh3TzBwSDFlCnh1TVBtMFRjUlJwYlRwZU1pT0NOekFka3VJYVlqZ29kN01IQnRhcnFKV3dtaXEyQ2pSVWNtSjk4Q2VJOXpxYlEKNEU2SysxYz0KLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQo=
+      TRANSPORT_PIN: '{"bytes": 4208, "generation": "1797319483228970", "object": "gemini35_r74_clause_binding_ab288_20261215_draft/transport/RECIPIENT.json",
+        "sha256": "b92df35848160a2e4da361c27a6451379146b2b35f23b47a34ab314b0a8c67c8"}'
     steps:
-      - name: Check out designated TEST branch
-        if: ${{ env.V2_MODE != 'CLOSED' }}
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Authenticate existing TEST identity
-        if: ${{ env.V2_MODE != 'CLOSED' }}
-        uses: google-github-actions/auth@v3
-        with:
-          project_id: gen-lang-client-0422436907
-          workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
-          service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
-      - name: Set up existing Google Cloud CLI path
-        if: ${{ env.V2_MODE != 'CLOSED' }}
-        uses: google-github-actions/setup-gcloud@v3
-      - name: Execute reviewed bounded TEST mode
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          echo 'V2_CLOSED_NO_ACTION enabled=false max_new=0 next_new_authorization=0'
-      - name: Preserve encrypted evidence only
-        if: ${{ always() && env.V2_MODE != 'CLOSED' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: v2-execution-${{ github.run_id }}
-          path: ${{ runner.temp }}/v2_execution_encrypted.json
-          if-no-files-found: error
-          retention-days: 7
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+    - name: Existing TEST identity
+      id: auth
+      uses: google-github-actions/auth@v3
+      with:
+        project_id: gen-lang-client-0422436907
+        workload_identity_provider: projects/460077888071/locations/global/workloadIdentityPools/lao-github-deploy/providers/gemini35-tuning
+        service_account: lao-tuning-runner@gen-lang-client-0422436907.iam.gserviceaccount.com
+        token_format: access_token
+        access_token_scopes: https://www.googleapis.com/auth/drive,https://www.googleapis.com/auth/cloud-platform
+    - uses: google-github-actions/setup-gcloud@v3
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24.24.0
+    - name: R129 isolated TRANSPORT
+      shell: bash
+      run: "set -euo pipefail\numask 077\nmkdir -p \"$RUNNER_TEMP/r129-execution\"\ncd \"$RUNNER_TEMP/r129-execution\"\
+        \ncat > wrapper.py <<'PYCODE'\nimport base64,gzip,hashlib,io,json,os,subprocess,sys,traceback,urllib.request,zipfile\n\
+        from pathlib import Path\nP=Path.cwd();(P/'owner.crt').write_bytes(base64.b64decode(os.environ['OWNER_CERT']))\n\
+        rc=1;files={}\ntry:\n from urllib.parse import quote\n pin=json.loads(os.environ['TRANSPORT_PIN'])\n token=subprocess.check_output(['gcloud','auth','print-access-token'],text=True).strip()\n\
+        \ url='https://storage.googleapis.com/storage/v1/b/ko-lao-gemini35-tuning-460077888071/o/'+quote(pin['object'],safe='')+'?alt=media&generation='+pin['generation']\n\
+        \ with urllib.request.urlopen(urllib.request.Request(url,headers={'Authorization':'Bearer '+token}),timeout=90)\
+        \ as f:keybytes=f.read()\n assert len(keybytes)==pin['bytes'] and hashlib.sha256(keybytes).hexdigest()==pin['sha256']\n\
+        \ assert not os.getenv('GEMINI_API_KEY')\n data=json.loads(keybytes)\n cert=subprocess.run(['openssl','req','-new','-x509','-key','/dev/stdin','-subj','/CN=TEST\
+        \ CMS recipient','-days','3'],input=data['private_pem'].encode(),capture_output=True,check=True).stdout\n\
+        \ assert cert.startswith(b'-----BEGIN CERTIFICATE-----') and b'PRIVATE' not in cert\n files={'public.crt':cert}\n\
+        \ rc=0\nexcept Exception as e:\n files={'WRAPPER_ERROR.txt':(type(e).__name__).encode()}\nfinally:\n if\
+        \ (P/'result.zip').exists():files['result.zip']=(P/'result.zip').read_bytes()\n with zipfile.ZipFile(P/'envelope.zip','w',zipfile.ZIP_DEFLATED)\
+        \ as z:\n  for n,b in files.items():z.writestr(n,b)\n subprocess.run(['openssl','cms','-encrypt','-binary','-aes-256-cbc','-in',str(P/'envelope.zip'),'-outform','DER','-out',str(P/'evidence.p7m'),str(P/'owner.crt')],check=True,capture_output=True)\n\
+        \ b=(P/'evidence.p7m').read_bytes();print('R129_EVIDENCE_SHA256 '+hashlib.sha256(b).hexdigest(),flush=True);print('R129_EXECUTOR_RETURN\
+        \ '+str(rc),flush=True)\nsys.exit(rc)\n\nPYCODE\npython3 wrapper.py\n"
+    - name: Encrypted evidence only
+      if: ${{ always() }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: r129-transport-encrypted
+        path: ${{ runner.temp }}/r129-execution/evidence.p7m
+        if-no-files-found: error
+        retention-days: 7
