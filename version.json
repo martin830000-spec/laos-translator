@@ -1,6 +1,6 @@
 {
   "version": "V3.61.209",
-  "build": "20261212-V3.61.209-TEST-R63-ALIGN-R1",
-  "buildId": "20261212-V3.61.209-TEST-R63-ALIGN-R1",
-  "notes": "TEST ONLY: existing 3.5 choice replaced by frozen R63 B_ALIGN (R64 A_R63_ALIGN), MINIMAL. Existing 35r52 links/preferences migrate to ALIGN. 3.1/3.8/Luna choices, historical logs, V3.61.209 diagnostic and payload contract retained. SERVICE and research locks unchanged."
+  "build": "20261226-V3.61.209-TEST-MIX1",
+  "buildId": "20261226-V3.61.209-TEST-MIX1",
+  "notes": "TEST only. 3.5 Flash-Lite MINIMAL, four independent routes, 746 contextual terms. Optional English audio on existing TEST engines. Existing profile selectors and diagnostic version retained."
 }
