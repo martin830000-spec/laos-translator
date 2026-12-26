@@ -337,7 +337,7 @@ body.unified-booting .shell,body.unified-booting #authScreen{visibility:hidden}
 </style>
 <script src="./r52-test-engine.js?v=R52-20261209-R3"></script>
 <script src="./r63-align-test-engine.js?v=R63-ALIGN-20261212-R1-91005b87"></script>
-<script src="./mix1-test-20261226.js" integrity="sha384-4Od2OQnjoxZlMWPUcgkAh0VOYlkcpnjND4FUBTmBvFCYYLRZIsnI5+EXRfXhmZCg"></script>
+<script src="./mix1-test-20261226.js?rev=2" integrity="sha384-/PXJdBHAGRpzhyXnLh/SYn6eNCt9eU/GECgaht6Je93FViiqEf1BjX79+3zvpNwy"></script>
 <meta name="test-engine-revision" content="MIX1-20261226">
 <script id="modelChoiceTestBoot">
 (function(){
@@ -388,7 +388,7 @@ body.unified-booting .shell,body.unified-booting #authScreen{visibility:hidden}
 <button type="button" class="engineOption" data-test-engine="35mix">3.5 Flash-Lite · MIX1 · MINIMAL <small>단어집 746쌍 · 문법과 문맥 · 독립 역번역</small></button>
 <div class="mixSettings">
 <label><input type="checkbox" id="speakEnglish" checked><span>영어 구간은 영어로 읽기<small lang="lo">ອ່ານພາສາອັງກິດດ້ວຍສຽງອັງກິດ</small></span></label>
-<div class="mixMeta">모든 TEST 엔진에 적용 · 언어별로 최대 7회 요청합니다. 8구간부터는 기본 음성으로 한 번에 읽습니다.</div>
+<div class="mixMeta">모든 TEST 엔진에 적용 · 한 문장을 최대 7구간으로 나눠 요청합니다. 8구간부터는 기본 음성으로 한 번에 읽습니다.</div>
 <details><summary>음성 속도와 비용</summary><div id="speechNumbers"></div></details>
 </div>
 <button type="button" class="engineOption" data-test-engine="38">3.8 Flash · LOW <small>정번역 3.8 / 독립 역번역 3.8 · P168A R8</small></button>
@@ -11320,7 +11320,7 @@ syncVisibleViewport();
 
 <script id="release-notes-final-script-v361157">
 (function(){
- const RELEASE_DATA=Object.freeze({"version":"V3.61.209 TEST · MIX1","id":"test-mix1-20261226","seenKey":"test_mix1_notice_seen","ko":{"sub":"3.5 Flash-Lite · TEST MIX1","summary":["746쌍 중 대화에 맞는 단어와 문맥을 정번역에 반영합니다.","영어를 별도 음성으로 읽습니다. 번역 엔진 메뉴에서 설정과 재생 통계를 확인하세요."],"sections":[["정번역과 역번역",["역번역은 바로 앞에 표시한 문장만 사용합니다.","직접 입력한 원문은 바꾸지 않습니다."]],["영어 음성",["영어가 섞이면 음성 요청 수가 늘 수 있습니다. 재생 중 정지할 수 있습니다."]]],"previous":"기존 TEST 엔진도 계속 선택할 수 있습니다."},"lo":{"sub":"3.5 Flash-Lite · TEST MIX1","summary":["ເລືອກຄຳສັບຈາກ 746 ຄູ່ຕາມບໍລິບົດ.","ອ່ານຄຳພາສາອັງກິດດ້ວຍສຽງພາສາອັງກິດ."],"sections":[["ສຽງອ່ານ",["ປ່ຽນການອ່ານພາສາອັງກິດໄດ້ໃນເມນູ TEST."]]],"previous":""}});
+ const RELEASE_DATA=Object.freeze({"version":"V3.61.209 TEST · MIX1","id":"test-mix1-20261226","seenKey":"test_mix1_notice_seen","ko":{"sub":"3.5 Flash-Lite · TEST MIX1","summary":["746쌍 중 대화에 맞는 단어와 문맥을 정번역에 반영합니다.","영어를 별도 음성으로 읽고, 응답이 늦으면 두 구간까지 미리 받습니다. 번역 엔진 메뉴에서 설정과 통계를 확인하세요."],"sections":[["정번역과 역번역",["역번역은 바로 앞에 표시한 문장만 사용합니다.","직접 입력한 원문은 바꾸지 않습니다."]],["영어 음성",["영어가 섞이면 음성 요청 수가 늘 수 있습니다. 재생 중 정지할 수 있습니다."]]],"previous":"기존 TEST 엔진도 계속 선택할 수 있습니다."},"lo":{"sub":"3.5 Flash-Lite · TEST MIX1","summary":["ເລືອກຄຳສັບຈາກ 746 ຄູ່ຕາມບໍລິບົດ.","ອ່ານຄຳພາສາອັງກິດດ້ວຍສຽງພາສາອັງກິດ."],"sections":[["ສຽງອ່ານ",["ປ່ຽນການອ່ານພາສາອັງກິດໄດ້ໃນເມນູ TEST."]]],"previous":""}});
  function safeGet(k){try{return localStorage.getItem(k)}catch(_){return null}} function safeSet(k,v){try{localStorage.setItem(k,v)}catch(_){} }
  function esc(s){return String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]))}
  function releaseLang(){try{if(currentMode==='wife')return 'lo';if(currentMode==='husband')return 'ko';const st=typeof readUnifiedPersistentUiState==='function'?readUnifiedPersistentUiState():null;return st&&(st.currentMode==='wife'||st.view==='wife')?'lo':'ko'}catch(_){return 'ko'}}

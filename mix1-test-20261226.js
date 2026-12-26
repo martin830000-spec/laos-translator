@@ -1157,7 +1157,7 @@ function mixedRuntime(mode){
   const button=btn();
   const label=(s,color)=>{if(button&&run===ttsRunId){button.textContent=s;button.style.background=color}};
   label(isLao?'⏳ 음성 준비 중 · 중지':'⏳ ກຳລັງໂຫຼດສຽງ · ຢຸດ','#e28b00');
-  let previousEnd=null,activeURL='',failure=null;
+  let previousEnd=null,activeURL='',failure=null,slowAudio=false;
   const cancel=()=>new DOMException('Stopped','AbortError');
   function release(){
    if(activeURL){if(currentAudioUrl===activeURL)currentAudioUrl='';URL.revokeObjectURL(activeURL);activeURL=''}
@@ -1174,7 +1174,7 @@ function mixedRuntime(mode){
     if(!res.ok)throw Error('TTS_HTTP_'+res.status);
     blob=await res.blob();
     if(!blob.size)throw Error('EMPTY_AUDIO');
-    ready=time();return blob;
+    ready=time();if(ready-since>=250)slowAudio=true;return blob;
    }finally{
     clearTimeout(timer);
     try{
@@ -1207,6 +1207,9 @@ function mixedRuntime(mode){
      if(!valid())return;
      clearTimeout(watch);
      const now=time();if(stats.ms==null)stats.ms=now-start;
+     // A slow response can outlast a short brand name. Prepare the following
+     // phrase once playback starts. At most two network requests at once.
+     if(slowAudio)buffer(i+2);
      if(previousEnd!=null)stats.gap=Math.max(stats.gap||0,now-previousEnd);
      label((isLao?'⏹ 음성 중지':'⏹ ຢຸດສຽງ')+(parts.length>1?' · '+(i+1)+'/'+parts.length:''),'#d93025');
     }
