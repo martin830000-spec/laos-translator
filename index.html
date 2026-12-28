@@ -336,9 +336,9 @@ body.unified-booting .shell,body.unified-booting #authScreen{visibility:hidden}
 @media(max-width:540px){#unifiedH2Status{display:none}#unifiedH2Bar button{font-size:11px;padding:8px}#unifiedH2Bar{gap:5px}}
 </style>
 <script src="./r52-test-engine.js?v=R52-20261209-R3"></script>
-<script src="./r63-align-test-engine.js?rev=20261228-r3" integrity="sha384-YYZrN2j57vBzzABqVJO6jHqE6DmjvvUKx+M5CVZ12tjaQGNo8J1sZzGqOTgfee//"></script>
+<script src="./r63-align-test-engine.js?v=R63-ALIGN-20261212-R1-91005b87"></script>
 <script src="./mix1-test-20261226.js?rev=20261228-r3" integrity="sha384-vgKt1XPG1vDqQ75qRDln3lzuwvbi9/Xc0a7XWAC9pNdNfyB7y7NTeDq2SaXf6Jqj"></script>
-<meta name="test-engine-revision" content="MIX1-R3-20261228">
+<meta name="test-engine-revision" content="MIX1-R3-20261228-b">
 <script id="test-app-results-r3">
 // TEST app frames only. Check completed results, never the input editor or loading text.
 window.CoupleTestResults=(()=>{
@@ -439,6 +439,22 @@ window.CoupleTestResults=(()=>{
       const matches=source.match(pattern);
       if(matches?.length!==1)throw Error('TEST_RESULT_ANCHOR:'+mode+':'+pattern);
       source=source.replace(pattern,replace);
+    }
+    // The frozen ALIGN transport serves both 3.5 engines. Extend only
+    // the TEST frame, after the selected engine has created its own runtime.
+    if(source.includes('const r63AlignRuntime=(function childRuntime(')){
+      once(/const startedAt=new WeakMap\(\);/g,()=>'const startedAt=new WeakMap(),directInputs=new WeakMap();');
+      once(/startedAt\.set\(entry,started\);/g,m=>m+'directInputs.set(entry,source);');
+      once(/isFirst=leg===firstLeg;/g,m=>m+'\n  if(parent.CoupleTestResults)return w; // badges render one warning per result');
+      once(/  entry\.status='SUCCESS';entry\.script=/g,m=>`  // Only the current leg's input can license a laugh. The unmodified
+  // response stays available for audit. Snapshot exactly what BACK will read.
+  if((leg==='KF'||leg==='LB')&&parent.CoupleTestResults){
+   const shown=parent.CoupleTestResults.laughter(directInputs.get(entry),parsed.text);
+   if(shown!==parsed.text){entry.localizedLaughter=true;parsed={...parsed,text:shown};}
+  }
+  directInputs.delete(entry);
+`+m);
+      once(/_TEST_BROWSER_DRAFT_R1'/g,()=>"_TEST_BROWSER_R3'");
     }
     // Use the same quoted-term exceptions as the embedded app. Only the
     // completed direct pair is passed in, even if the input box has changed.
@@ -9694,7 +9710,7 @@ function syncUnifiedVersionMetadata(){
     if(el===document.documentElement||el===document.body)return;
     const number=el.querySelector('[data-version-number]'),channel=el.querySelector('[data-version-channel]');
     if(number)number.textContent=INTEGRATED_VERSION.replace(/\s+TEST$/,''); else el.textContent=INTEGRATED_VERSION.replace(/\s+TEST$/,'');
-    if(channel)channel.textContent=window.CoupleMix?'TEST · MIX1 R3':INTEGRATED_CHANNEL;
+    if(channel)channel.textContent=window.CoupleMix?'TEST · MIX1 R3b':INTEGRATED_CHANNEL;
     el.setAttribute('data-channel',INTEGRATED_CHANNEL);
   });
   document.documentElement.removeAttribute('data-app-version');
@@ -11445,7 +11461,7 @@ syncVisibleViewport();
 
 <script id="release-notes-final-script-v361157">
 (function(){
- const RELEASE_DATA=Object.freeze({"version":"V3.61.209 TEST · MIX1 R3","id":"test-mix1-20261226","seenKey":"test_mix1_notice_seen","ko":{"sub":"3.5 Flash-Lite · TEST MIX1","summary":["746쌍 중 대화에 맞는 단어와 문맥을 정번역에 반영합니다.","영어를 별도 음성으로 읽고, 응답이 늦으면 두 구간까지 미리 받습니다. 번역 엔진 메뉴에서 설정과 통계를 확인하세요."],"sections":[["정번역과 역번역",["역번역은 바로 앞에 표시한 문장만 사용합니다.","직접 입력한 원문은 바꾸지 않습니다."]],["영어 음성",["영어가 섞이면 음성 요청 수가 늘 수 있습니다. 재생 중 정지할 수 있습니다."]]],"previous":"기존 TEST 엔진도 계속 선택할 수 있습니다."},"lo":{"sub":"3.5 Flash-Lite · TEST MIX1","summary":["ເລືອກຄຳສັບຈາກ 746 ຄູ່ຕາມບໍລິບົດ.","ອ່ານຄຳພາສາອັງກິດດ້ວຍສຽງພາສາອັງກິດ."],"sections":[["ສຽງອ່ານ",["ປ່ຽນການອ່ານພາສາອັງກິດໄດ້ໃນເມນູ TEST."]]],"previous":""}});
+ const RELEASE_DATA=Object.freeze({"version":"V3.61.209 TEST · MIX1 R3b","id":"test-mix1-20261226","seenKey":"test_mix1_notice_seen","ko":{"sub":"3.5 Flash-Lite · TEST MIX1","summary":["746쌍 중 대화에 맞는 단어와 문맥을 정번역에 반영합니다.","영어를 별도 음성으로 읽고, 응답이 늦으면 두 구간까지 미리 받습니다. 번역 엔진 메뉴에서 설정과 통계를 확인하세요."],"sections":[["정번역과 역번역",["역번역은 바로 앞에 표시한 문장만 사용합니다.","직접 입력한 원문은 바꾸지 않습니다."]],["영어 음성",["영어가 섞이면 음성 요청 수가 늘 수 있습니다. 재생 중 정지할 수 있습니다."]]],"previous":"기존 TEST 엔진도 계속 선택할 수 있습니다."},"lo":{"sub":"3.5 Flash-Lite · TEST MIX1","summary":["ເລືອກຄຳສັບຈາກ 746 ຄູ່ຕາມບໍລິບົດ.","ອ່ານຄຳພາສາອັງກິດດ້ວຍສຽງພາສາອັງກິດ."],"sections":[["ສຽງອ່ານ",["ປ່ຽນການອ່ານພາສາອັງກິດໄດ້ໃນເມນູ TEST."]]],"previous":""}});
  function safeGet(k){try{return localStorage.getItem(k)}catch(_){return null}} function safeSet(k,v){try{localStorage.setItem(k,v)}catch(_){} }
  function esc(s){return String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]))}
  function releaseLang(){try{if(currentMode==='wife')return 'lo';if(currentMode==='husband')return 'ko';const st=typeof readUnifiedPersistentUiState==='function'?readUnifiedPersistentUiState():null;return st&&(st.currentMode==='wife'||st.view==='wife')?'lo':'ko'}catch(_){return 'ko'}}

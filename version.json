@@ -1,6 +1,6 @@
 {
   "version": "V3.61.209",
-  "build": "20261228-V3.61.209-TEST-MIX1-R3",
-  "buildId": "20261228-V3.61.209-TEST-MIX1-R3",
+  "build": "20261228-V3.61.209-TEST-MIX1-R3b",
+  "buildId": "20261228-V3.61.209-TEST-MIX1-R3b",
   "notes": "TEST only. Four-route script warnings and Korean chat laughter (ㅋ/ㅎ) in Lao results. Retains 746 terms, engine options, audio routing and diagnostic version."
 }
