@@ -137,13 +137,13 @@ function scriptWarnings(text,target){let thai=0,other=0,lao=0,korean=0,ascii=0;f
 
 return Object.freeze({MODEL,ENGINE,CONTRACT,DATA,build,display,scriptWarnings,moneyNote,directiveNote,numericNote,termNote,i,c,m,n,t});
 })();
-const MODEL=legacy.MODEL,ENGINE='G35_R63_ALIGN',CONTRACT='GEMINI35_R63_INTEGRATED_ABC336_20261211_DRAFT/B_ALIGN';
+const MODEL=legacy.MODEL,ENGINE='G35_R63_ALIGN',CONTRACT='GEMINI35_R63_INTEGRATED_ABC336_20261211_DRAFT/B_ALIGN_R3';
 const need=(v,m)=>{if(!v)throw Error(m)};
 const P={
   "marker": "RESEARCH OUTPUT FORMAT ONLY",
   "C_LO": "FINAL QUALITY CHECK — In both Lao strings, use standard Lao spelling for ordinary Lao words, retaining intentional names, codes, URLs and permitted literal spans. Before returning final_lao, explicitly check the draft's ordinary-word script and spelling, whether each chosen expression is an established idiomatic Lao word in that context, and whether its sense matches the source clause. Repair only the affected phrase if its spelling, lexical form or contextual sense is wrong or makes the message hard to understand; preserve every unaffected claim and the source's actual emotion and speech act. Do not invent facts or force a specific vocabulary item. This is a targeted lexical and orthographic check, not a general style rewrite.",
   "C_KO": "KOREAN OUTPUT QUALITY — Use idiomatic Korean orthography and grammatical particles. Distinguish a direct vocative from a subject or object noun phrase; choose a natural conversational partner address when supported, not a literal dictionary gloss. Preserve the source's actual meal/time information without supplying an unstated time of day. Avoid accidental Latin letters inside ordinary Korean words, while preserving genuine identifiers and names. Do not add alternative renderings or translator glosses in parentheses; preserve parentheses actually present in the source. Render unusual source wording faithfully rather than silently fixing a stated claim or confidently inventing a meaning. If a damaged or unfamiliar expression genuinely cannot be resolved from the supplied text, preserve its uncertainty naturally.",
-  "LAUGH_LO": "CHAT LAUGHTER LOCALIZATION — In both Lao strings, when a run of Korean ㅋ characters is used as chat laughter, translate it into the same number of 5 characters where natural (ㅋㅋ → 55; ㅋㅋㅋ → 555; ㅋㅋㅋㅋ → 5555). Preserve intensity, surrounding emojis and emotional tone. Do not alter actual numbers, money, dates, times, quantities, codes, phone numbers or identifiers. Preserve literal quoted characters and uncertain numerical content when their meaning is not clearly laughter. This is language localization, not a numeric conversion.",
+  "LAUGH_LO": "CHAT LAUGHTER LOCALIZATION — In both Lao strings, render each Korean chat laugh of two or more ㅋ or ㅎ as one digit 5 per consonant (ㅋㅋ → 55, ㅎㅎㅎ → 555, ㅋㅎㅋ → 555). Do not copy these laughs in Hangul. Preserve intensity, surrounding emojis and emotional tone. Do not alter actual numbers, money, dates, times, quantities, codes, phone numbers or identifiers. Preserve literal quoted characters and uncertain numerical content when their meaning is not clearly laughter. This is language localization, not a numeric conversion.",
   "LAUGH_KO": "CHAT LAUGHTER LOCALIZATION — When a run of 5 characters clearly functions as chat laughter, render it as the corresponding count of ㅋ where natural. Preserve actual numbers and ambiguous numeric strings, including prices, codes, phone numbers, quantities and times. Do not convert literal quoted digits or identifiers. Translate only the supplied Lao message; do not recover any earlier Korean wording.",
   "PERSON_CUE": "When ລາວ refers to a person, use a natural contextual third-person reference or omit it when natural, without inventing gender or turning it into a country. Preserve genuine ambiguity.",
   "COUNTRY_REF_PREFIX": "LEXICAL_REF — Use only these attested input terms in their contextual sense (not extra content to translate): ",
@@ -255,13 +255,13 @@ const literal=(function(){
 // Research-only narrow source span recognition. Does not rewrite source or output.
 const span=(s,a,b)=>({start_codepoint:Array.from(s.slice(0,a)).length,end_codepoint_exclusive:Array.from(s.slice(0,b)).length,literal:s.slice(a,b)});
 // Exact paired quotations and a local metalinguistic cue; general quoted dialogue is NOT a literal span.
-const quotes=/"(ㅋ{2,})"|“(ㅋ{2,})”|‘(ㅋ{2,})’|'(ㅋ{2,})'|「(ㅋ{2,})」|『(ㅋ{2,})』|`(ㅋ{2,})`/gu;
+const quotes=/"([ㅋㅎ]{2,})"|“([ㅋㅎ]{2,})”|‘([ㅋㅎ]{2,})’|'([ㅋㅎ]{2,})'|「([ㅋㅎ]{2,})」|『([ㅋㅎ]{2,})』|`([ㅋㅎ]{2,})`/gu;
 const nearAfter=/^[ \t]*(?:(?:이?라고|이?라는)[ \t]*(?:그대로[ \t]*)?(?:적|써|쓰|썼|쓴|입력|표시|복사|글자|문자|표기|문구)|(?:을|를)?[ \t]*그대로[ \t]*(?:적|써|쓰|썼|쓴|입력|표시|복사))/u;
 const nearBefore=/(?:글자|문자열|문구|표기)[ \t]*(?:[=:은는이]?[ \t]*)?$/u;
 const quoteAfter=/^[ \t]*(?:그대로(?:야|예요|입니다|라고|[ \t]*(?:복사|입력|써|쓰|적))|(?:이?라고|이?라는)[ \t]*(?:그대로[ \t]*)?(?:적|써|쓰|썼|쓴|입력|표시|복사|글자|문자|표기|문구))/u;
 function detect(s){
  if(typeof s!=='string'||Array.from(s).length>1200)return {reason:'OUT_OF_SCOPE',spans:[]};
- const runs=Array.from(s.matchAll(/ㅋ{2,}/gu));if(!runs.length)return {reason:'NO_RUN',spans:[]};
+ const runs=Array.from(s.matchAll(/[ㅋㅎ]{2,}/gu));if(!runs.length)return {reason:'NO_RUN',spans:[]};
  if(/[\u202A-\u202E\u2066-\u2069\u200B\u200C\uFEFF]/u.test(s))return {reason:'UNSAFE_BOUNDARY',spans:[]};
  // Parse all quotation syntax, treating apostrophes in ASCII words as lexical.
  const open={'"':'"',"'":"'",'“':'”','‘':'’','「':'」','『':'』','`':'`'},closing=new Set(Object.values(open));
@@ -302,7 +302,7 @@ function build(q){need(q&&typeof q.text==='string'&&legs.includes(q.leg)&&['A','
  const x=api.build(q.leg,q.text),baseline=x.wire,body=JSON.parse(baseline);need(canon(body)+'\n'===baseline&&x.model===legacy.MODEL,'BASELINE');
  let t=body.systemInstruction.parts[0].text,old=t;const lo=q.leg==='KF'||q.leg==='LB';let modules=[],anchors=[],anchor_reason='NOT_APPLIED';
  if(q.arm==='I_SELECTIVE'){
-  if(lo){let patch=P.C_LO;modules.push('C_LO');if(/ㅋ{2,}/u.test(x.input)){patch+='\n'+P.LAUGH_LO;modules.push('LAUGH_LO');}
+  if(lo){let patch=P.C_LO;modules.push('C_LO');if(/[ㅋㅎ]{2,}/u.test(x.input)){patch+='\n'+P.LAUGH_LO;modules.push('LAUGH_LO');}
    t=once(t,P.marker,patch+'\n'+P.marker);
   }else{t+='\n\n'+P.C_KO;modules.push('C_KO');
    if(hasPossiblePerson(x.input)){t+='\n\n'+P.PERSON_CUE;modules.push('PERSON_CUE');}
@@ -412,11 +412,12 @@ function childRuntime(mode){
  const engine=parent.R63AlignTestEngine;
  if(!engine||engine.ENGINE!=='G35_R63_ALIGN')throw Error('R63_ALIGN_MODULE_MISSING');
  const firstLeg=mode==='husband'?'KF':'LF',backLeg=mode==='husband'?'KB':'LB';
- let last=null,activeBack=null,manualBack=false;const startedAt=new WeakMap();
+ let last=null,activeBack=null,manualBack=false;const startedAt=new WeakMap(),directInputs=new WeakMap();
  const hash=async s=>{try{return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('')}catch(_){return null}};
  const ms=n=>Number.isFinite(n)?Math.round(n):null;
  function warn(leg,text){
   const target=leg==='KF'||leg==='LB'?'lo':'ko',w=engine.scriptWarnings(text,target),isFirst=leg===firstLeg;
+  if(parent.CoupleTestResults)return w; // badges render one warning per result
   try{const el=document.getElementById(isFirst?(mode==='husband'?'laoResult':'koResult'):'backResult'),id='r63AlignScriptWarning'+leg;let tag=document.getElementById(id);if(!w.warning){tag?.remove();return w;}if(el){if(!tag){tag=document.createElement('div');tag.id=id;tag.setAttribute('role','status');tag.style.cssText='font-size:12px;color:#9a5800;padding:5px;white-space:normal';el.insertAdjacentElement('afterend',tag);}tag.textContent=mode==='husband'?'⚠️ 비허용 문자 혼입 가능성: 원문과 번역을 확인하고 필요 시 직접 재번역하세요.':'⚠️ ອາດມີອັກສອນພາສາອື່ນປົນ. ກວດຄືນ ຫຼື ກົດແປໃໝ່.';}}catch(_){}return w;
  }
  function clear(){last=null;activeBack=null;manualBack=false;for(const leg of [firstLeg,backLeg])document.getElementById('r63AlignScriptWarning'+leg)?.remove();}
@@ -442,7 +443,7 @@ function childRuntime(mode){
   [entry.requestSha256,entry.promptSha256,entry.inputSha256,entry.originalSha256]=await Promise.all([hash(req.wire),hash(req.body.systemInstruction.parts[0].text),hash(req.input),hash(source)]);
   if(options.signal?.aborted)throw new DOMException('Aborted','AbortError');
   const record=liveTelemetryAttempt?.requestRecords?.at(-1);if(action==='translate'&&record){record.promptChars=req.body.systemInstruction.parts[0].text.length;record.label='R63_ALIGN_'+leg+'|'+req.rule;}
-  entry.status='SENT';const started=performance.now();startedAt.set(entry,started);
+  entry.status='SENT';const started=performance.now();startedAt.set(entry,started);directInputs.set(entry,source);
   return {options:{...options,body:req.wire},entry,started};
  }
  function response(state,res){if(state){state.entry.httpStatus=res?.status??null;state.entry.responseHeaderMs=ms(performance.now()-state.started);if(!res?.ok)state.entry.status='HTTP_ERROR';}}
@@ -454,6 +455,13 @@ function childRuntime(mode){
   const u=data?.usageMetadata||{};entry.tokens={input:u.promptTokenCount??null,output:u.candidatesTokenCount??null,thoughts:u.thoughtsTokenCount??null,total:u.totalTokenCount??null};
   let parsed;try{parsed=engine.display(leg,data);}catch(e){entry.status='INVALID_RESPONSE';throw e;}
   if(parsed.finishReason!=='STOP'){entry.status='INVALID_FINISH';return parsed;}
+  // Only the current leg's input can license a laugh. The unmodified
+  // response stays available for audit. Snapshot exactly what BACK will read.
+  if((leg==='KF'||leg==='LB')&&parent.CoupleTestResults){
+   const shown=parent.CoupleTestResults.laughter(directInputs.get(entry),parsed.text);
+   if(shown!==parsed.text){entry.localizedLaughter=true;parsed={...parsed,text:shown};}
+  }
+  directInputs.delete(entry);
   entry.status='SUCCESS';entry.script=warn(leg,parsed.text);entry.draftScript=parsed.draft===null?null:engine.scriptWarnings(parsed.draft,'lo');
   if(a)last={audit:a,display:parsed.text,record:null};
   return parsed;
@@ -461,7 +469,7 @@ function childRuntime(mode){
  function audit(record){
   const a=record?.runtime?.r63AlignAudit;if(!a)return;
   const f=a.first,b=a.backs?.at(-1),model=engine.MODEL;
-  record.buildChannel='TEST';record.engineAudit={schemaVersion:2,build:'TEST',source:'R63_ALIGN_ACTUAL_REQUEST_AND_PROVIDER_RESPONSE',browserRevision:'R63_ALIGN_TEST_BROWSER_DRAFT_R1',modelChoice:'35r63align',engineVersion:engine.ENGINE,promptContract:engine.CONTRACT,forwardModel:f?.requestedModel||model,backModel:b?.requestedModel||model,forwardReturnedModel:f?.returnedModel||null,backReturnedModel:b?.returnedModel||null,forwardThinking:f?.thinkingLevel||'MINIMAL',backThinking:b?.thinkingLevel||'MINIMAL',forwardPrompt:engine.ENGINE+' '+firstLeg,backPrompt:engine.ENGINE+' '+backLeg,exactRequestPromptSha:f?.promptSha256||null,backRequestPromptSha:b?.promptSha256||null,r63AlignAudit:a,note:'Requested and returned model separately recorded; no return is not verified success.'};record.runtime.engineAudit=record.engineAudit;
+  record.buildChannel='TEST';record.engineAudit={schemaVersion:2,build:'TEST',source:'R63_ALIGN_ACTUAL_REQUEST_AND_PROVIDER_RESPONSE',browserRevision:'R63_ALIGN_TEST_BROWSER_R3',modelChoice:'35r63align',engineVersion:engine.ENGINE,promptContract:engine.CONTRACT,forwardModel:f?.requestedModel||model,backModel:b?.requestedModel||model,forwardReturnedModel:f?.returnedModel||null,backReturnedModel:b?.returnedModel||null,forwardThinking:f?.thinkingLevel||'MINIMAL',backThinking:b?.thinkingLevel||'MINIMAL',forwardPrompt:engine.ENGINE+' '+firstLeg,backPrompt:engine.ENGINE+' '+backLeg,exactRequestPromptSha:f?.promptSha256||null,backRequestPromptSha:b?.promptSha256||null,r63AlignAudit:a,note:'Requested and returned model separately recorded; no return is not verified success.'};record.runtime.engineAudit=record.engineAudit;
  }
  function committed(record,a){if(a?.r63AlignAudit){record.runtime.r63AlignAudit=a.r63AlignAudit;record.runtime.r63AlignAudit.firstDisplayMs=record.runtime.totalMs; if(last&&last.audit===a.r63AlignAudit)last.record=record;emitLocal(record);}}
  function commitFailed(record,a){if(a?.r63AlignAudit){record.runtime.r63AlignAudit=a.r63AlignAudit;emitLocal(record);}}

@@ -1,6 +1,6 @@
 {
   "version": "V3.61.209",
-  "build": "20261226-V3.61.209-TEST-MIX1-R2",
-  "buildId": "20261226-V3.61.209-TEST-MIX1-R2",
-  "notes": "TEST only. 3.5 Flash-Lite MINIMAL, four independent routes, 746 contextual terms. Optional English audio on existing TEST engines. Existing profile selectors and diagnostic version retained."
+  "build": "20261228-V3.61.209-TEST-MIX1-R3",
+  "buildId": "20261228-V3.61.209-TEST-MIX1-R3",
+  "notes": "TEST only. Four-route script warnings and Korean chat laughter (ㅋ/ㅎ) in Lao results. Retains 746 terms, engine options, audio routing and diagnostic version."
 }

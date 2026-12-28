@@ -1,7 +1,7 @@
 // V3.61.209 TEST MIX1. This entry is only loaded by laos-translator.
 (()=>{'use strict';
 // TEST only. Browser port of the four independent request builders. No I/O.
-const MODEL='gemini-3.5-flash-lite',ENGINE='G35_MIX1',CONTRACT='MIX1_746_CONTEXT_2048';
+const MODEL='gemini-3.5-flash-lite',ENGINE='G35_MIX1',CONTRACT='MIX1_746_CONTEXT_2048_R3';
 const assert=v=>{if(!v)throw Error('MIX1_CONTRACT')};
 assert.equal=(a,b)=>assert(a===b);
 const scopes=['KF','LF','KB','LB'];
@@ -411,7 +411,7 @@ function note(input){
 function render(base,input){
  const mark='RESEARCH OUTPUT FORMAT ONLY'
  assert.equal(base.split(mark).length,2)
- if(/ㅋ{2,}/u.test(input))base=base.replace(mark,()=>"CHAT LAUGHTER LOCALIZATION — In both Lao strings, when a run of Korean ㅋ characters is used as chat laughter, translate it into the same number of 5 characters where natural (ㅋㅋ → 55; ㅋㅋㅋ → 555; ㅋㅋㅋㅋ → 5555). Preserve intensity, surrounding emojis and emotional tone. Do not alter actual numbers, money, dates, times, quantities, codes, phone numbers or identifiers. Preserve literal quoted characters and uncertain numerical content when their meaning is not clearly laughter. This is language localization, not a numeric conversion."+'\n'+mark)
+ if(/[ㅋㅎ]{2,}/u.test(input))base=base.replace(mark,()=>"CHAT LAUGHTER LOCALIZATION — In both Lao strings, render each Korean chat laugh of two or more ㅋ or ㅎ as one digit 5 per consonant (ㅋㅋ → 55, ㅎㅎㅎ → 555, ㅋㅎㅋ → 555). Do not copy these laughs in Hangul. Preserve intensity, surrounding emojis and emotional tone. Do not alter actual numbers, money, dates, times, quantities, codes, phone numbers or identifiers. Preserve literal quoted characters and uncertain numerical content when their meaning is not clearly laughter. This is language localization, not a numeric conversion."+'\n'+mark)
  return base+quantityNote(input)+note(input)
 }
 
@@ -816,7 +816,7 @@ function note(input){
 function render(base,input){
  const mark='RESEARCH OUTPUT FORMAT ONLY'
  assert.equal(base.split(mark).length,2)
- if(/ㅋ{2,}/u.test(input))base=base.replace(mark,()=>"CHAT LAUGHTER LOCALIZATION — In both Lao strings, when a run of Korean ㅋ characters is used as chat laughter, translate it into the same number of 5 characters where natural (ㅋㅋ → 55; ㅋㅋㅋ → 555; ㅋㅋㅋㅋ → 5555). Preserve intensity, surrounding emojis and emotional tone. Do not alter actual numbers, money, dates, times, quantities, codes, phone numbers or identifiers. Preserve literal quoted characters and uncertain numerical content when their meaning is not clearly laughter. This is language localization, not a numeric conversion."+'\n'+mark)
+ if(/[ㅋㅎ]{2,}/u.test(input))base=base.replace(mark,()=>"CHAT LAUGHTER LOCALIZATION — In both Lao strings, render each Korean chat laugh of two or more ㅋ or ㅎ as one digit 5 per consonant (ㅋㅋ → 55, ㅎㅎㅎ → 555, ㅋㅎㅋ → 555). Do not copy these laughs in Hangul. Preserve intensity, surrounding emojis and emotional tone. Do not alter actual numbers, money, dates, times, quantities, codes, phone numbers or identifiers. Preserve literal quoted characters and uncertain numerical content when their meaning is not clearly laughter. This is language localization, not a numeric conversion."+'\n'+mark)
  return base+quantityNote(input)+note(input)+recentNote(input)
 }
 
@@ -991,7 +991,7 @@ function cues(leg,s){
   when(/테니[까깐]/u.test(t),'의도와 예상','Use the subject and the following clause to distinguish a personal commitment from a prediction. Keep the listener’s part separate.');
   when(/(?:여기|거기|저기|[가-힣]점|가게|시장)(?:에서|서).{0,25}(?:사[가갈와오려고]|받아|찾아)/u.test(t),'행동 장소','Attach each location to the action that occurs there. Taking an item away does not move the purchase to a point along the trip.');
   when(/(?:그거|이거|저거|그것|이것)(?:를|만)?(?:좀|조금)?[.…~!?ㅠㅋ]*$/u.test(t),'생략','Use natural conversational ellipsis if the action is genuinely missing. Do not invent a specific errand or object.');
-  when(/ㅋ{2,}|ㅎ{2,}/u.test(t),'웃음','Keep conversational laughter separate from counts, money and dates.');
+  when(/[ㅋㅎ]{2,}/u.test(t),'웃음','Keep conversational laughter separate from counts, money and dates.');
  } else if(leg==='LF'){
   when(/(?:ລໍຖ້າ|ຖ້າ)(?:ຂ້ອຍ|ເຮົາ|ເຈົ້າ|ລາວ|ອ້າຍ|ນ້ອງ|ໝູ່|ແມ່|ພໍ່)/u.test(t),'기다리는 대상','기다리라는 뜻이면 기다릴 사람과 시점을 구별한다. ລໍຖ້າຂ້ອຍ에서 ຂ້ອຍ은 화자다. ກ່ອນ만 보고 날짜나 기한을 만들지 않는다. 조건을 나타내는 ຖ້າ와 구별한다.');
   when(/ກັບ(?:ບ້ານ|ຄືນ|ເມືອ|ມາ|ໄປ|ລາວ|ເກົາຫຼີ)/u.test(t),'이동 방향','이동을 뜻하는 ກັບ이면 돌아간다는 뜻과 오고 가는 방향을 함께 살린다. 동행이나 접속의 뜻이면 적용하지 않는다.');

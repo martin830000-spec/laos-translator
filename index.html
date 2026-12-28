@@ -336,9 +336,133 @@ body.unified-booting .shell,body.unified-booting #authScreen{visibility:hidden}
 @media(max-width:540px){#unifiedH2Status{display:none}#unifiedH2Bar button{font-size:11px;padding:8px}#unifiedH2Bar{gap:5px}}
 </style>
 <script src="./r52-test-engine.js?v=R52-20261209-R3"></script>
-<script src="./r63-align-test-engine.js?v=R63-ALIGN-20261212-R1-91005b87"></script>
-<script src="./mix1-test-20261226.js?rev=2" integrity="sha384-/PXJdBHAGRpzhyXnLh/SYn6eNCt9eU/GECgaht6Je93FViiqEf1BjX79+3zvpNwy"></script>
-<meta name="test-engine-revision" content="MIX1-20261226">
+<script src="./r63-align-test-engine.js?rev=20261228-r3" integrity="sha384-YYZrN2j57vBzzABqVJO6jHqE6DmjvvUKx+M5CVZ12tjaQGNo8J1sZzGqOTgfee//"></script>
+<script src="./mix1-test-20261226.js?rev=20261228-r3" integrity="sha384-vgKt1XPG1vDqQ75qRDln3lzuwvbi9/Xc0a7XWAC9pNdNfyB7y7NTeDq2SaXf6Jqj"></script>
+<meta name="test-engine-revision" content="MIX1-R3-20261228">
+<script id="test-app-results-r3">
+// TEST app frames only. Check completed results, never the input editor or loading text.
+window.CoupleTestResults=(()=>{
+  'use strict';
+  const runs=/[ㅋㅎ]{2,}/gu;
+  function literal(text,start,token){
+    const left=text.slice(0,start),right=text.slice(start+token.length);
+    return /[\x60"'“‘「『#@_/=]$/u.test(left) ||
+      /(?:https?:\/\/|www\.)\S*$|(?:글자|문자열|문구|초성|표기|아이디|비밀번호)\s*[:=]?\s*$/u.test(left) ||
+      /^(?:[\x60"'”’」』@_/=]|(?:을|를|라고|이라고|라는|이라는)?\s*(?:그대로|글자|문자|표기|입력|복사|쓰는|써\s*줘|적어))/u.test(right);
+  }
+  function laughter(source,text){
+    // Only localize remaining consonants. Never search/replace digits, infer a
+    // dropped laugh, or use the original FIRST source when processing BACK.
+    const s=String(source||''),out=String(text||'');
+    if(!/[ㅋㅎ]{2,}/u.test(s))return out;
+    const allowed=new Map(),protectedRuns=new Set();
+    for(const m of s.matchAll(runs)){
+      if(literal(s,m.index,m[0]))protectedRuns.add(m[0]);
+      else allowed.set(m[0],(allowed.get(m[0])||0)+1);
+    }
+    // One clear laugh rendered as Lao laughter or a different run length.
+    // Avoid choosing a match across several laughs, real numbers, or literals.
+    if(!protectedRuns.size&&allowed.size===1&&[...allowed.values()][0]===1&&
+       !/하\s*하|ຮາ|ຮ່າ/u.test(s)&&!/[0-9]/u.test(out)){
+      const matches=[...out.matchAll(/[ㅋㅎ]{2,}|(?:ຮ່?າ){2,}/gu)];
+      if(matches.length===1&&!literal(out,matches[0].index,matches[0][0])){
+        return out.replace(matches[0][0],'5'.repeat([...allowed.keys()][0].length));
+      }
+    }
+    return out.replace(runs,(run,i)=>{
+      if(protectedRuns.has(run)||!allowed.get(run)||literal(out,i,run))return run;
+      allowed.set(run,allowed.get(run)-1);
+      return '5'.repeat(run.length);
+    });
+  }
+  const groups=[
+    [/[\u0E00-\u0E7F]/u,'태국 문자','ໄທ'],
+    [/\p{Script=Han}/u,'한자','ຈີນ'],
+    [/[\p{Script=Hiragana}\p{Script=Katakana}ー]/u,'일본 문자','ຍີ່ປຸ່ນ'],
+    [/\p{Script=Lao}/u,'라오 문자','ລາວ'],
+    [/\p{Script=Hangul}/u,'한글','ເກົາຫຼີ'],
+    [/\uFFFD/u,'깨진 문자','ຕົວອັກສອນເສຍ'],
+    [/[\p{L}]/u,'기타 문자','ອື່ນ']
+  ];
+  function scan(residual,laoTarget,laoUI){
+    const counts=new Map();
+    for(const ch of residual){
+      if(/[\p{Script=Latin}0-9\s]/u.test(ch))continue;
+      const i=groups.findIndex(g=>g[0].test(ch));
+      if(i<0||i===(laoTarget?3:4))continue;
+      counts.set(i,(counts.get(i)||0)+1);
+    }
+    return [...counts].map(([i,n])=>groups[i][laoUI?2:1]+' '+n).join(', ');
+  }
+  // Keep existing quality reasons, the native reason dialog and manual retry.
+  function show(doc,wife,back,residual,latin){
+    const get=id=>doc.getElementById(id);
+    const box=get(back?'backResult':wife?'koResult':'laoResult');
+    const btn=get(back?'backQualityReasonBtn':'qualityReasonBtn');
+    let banner=get(back?'backScriptWarning':'forwardScriptWarning');
+    if(!box||!btn)return;
+    const found=[scan(residual,wife===back,wife),latin?(wife?'ອັງກິດ':'의심 영문'):''].filter(Boolean).join(', ');
+    if(back){
+      box.classList.toggle('script-contamination',!!found);
+      if(!found){
+        banner?.remove();
+        const dlg=get('qualityReasonDialog');
+        if(!residual&&dlg?.dataset.reasonMode==='back'&&!dlg.hidden)doc.defaultView.closeQualityReasonDialog();
+        return;
+      }
+      if(!banner){
+        banner=doc.createElement('div');
+        banner.id='backScriptWarning';
+        banner.setAttribute('role','status');
+        banner.setAttribute('aria-live','assertive');
+        box.insertAdjacentElement('afterend',banner);
+      }
+    }
+    if(!found||!banner)return;
+    const label=wife?(back?'ຜົນແປກັບ':'ຄຳແປ'):(back?'역번역':'정번역');
+    const note=wife?'⚠️ '+label+' ອາດມີຕົວອັກສອນພາສາອື່ນປົນ ('+found+').':
+      '⚠️ '+label+'에 다른 언어의 문자 또는 깨진 문자가 섞였어요 ('+found+').';
+    const visible=banner.classList.contains('show')&&banner.textContent.trim();
+    const nativeScript=!back&&visible&&box.classList.contains('script-contamination');
+    if(!nativeScript)banner.textContent=!back&&visible?banner.textContent+' '+note:note;
+    banner.className='forward-script-warning show';
+    box.classList.add('script-contamination');
+    if(!back)get('retranslateBtn')?.classList.add('script-warning-action');
+    const existing=btn.classList.contains('show')?btn.dataset.reasonText:'';
+    if(!nativeScript||!existing)btn.dataset.reasonText=existing?note+'\n\n'+existing:note;
+    btn.classList.add('show');
+    btn.style.display='inline-flex';
+  }
+  function adapt(source,mode){
+    const wife=mode==='wife';
+    function once(pattern,replace){
+      const matches=source.match(pattern);
+      if(matches?.length!==1)throw Error('TEST_RESULT_ANCHOR:'+mode+':'+pattern);
+      source=source.replace(pattern,replace);
+    }
+    // Use the same quoted-term exceptions as the embedded app. Only the
+    // completed direct pair is passed in, even if the input box has changed.
+    function displayWarning(back,direct,final){
+      const wife=__WIFE_UI__;
+      const residual=final?collectIntentionalPreservedForeign(final,direct,wife===back?'lao':'korean').residual:'';
+      const latin=/[a-z]/i.test(residual)&&detectHardLatinResidueV36140(direct,residual,wife===back?'lao':'korean').hard;
+      parent.CoupleTestResults.show(document,wife,back,residual,latin);
+    }
+    once(/function updateQualityBadge\(/g,()=>displayWarning.toString().replace('__WIFE_UI__',String(wife))+
+      '\nfunction updateQualityBadge(q,s,t){nativeQualityBadge(q,s,t);displayWarning(false,s,q?t:"");}\nfunction nativeQualityBadge(');
+    once(/function updateBackQualityBadge\(/g,()=>
+      'function updateBackQualityBadge(score,unavailable,issues,direct,final){nativeBackQualityBadge(score,unavailable,issues);displayWarning(true,direct,final);}\nfunction nativeBackQualityBadge(');
+    once(/updateBackQualityBadge\(backScore,[^;]+?backIssues\);/g,
+      m=>m.slice(0,-2)+(wife?',korean,r.text);':',laoText,result.text);'));
+    // Other TEST engines use the older normalizer. Prevent it from converting
+    // quoted characters or reinterpreting real numbers on Korean chat input.
+    once(/function normalizeCoupleChatLaughter\(direction,text,sourceText=''\)\{/g,
+      m=>m+"\n  if(direction==='K2L'&&/[ㅋㅎ]{2,}/u.test(sourceText))return parent.CoupleTestResults.laughter(sourceText,text);");
+    return source;
+  }
+  return Object.freeze({adapt,show,scan,laughter});
+})();
+</script>
 <script id="modelChoiceTestBoot">
 (function(){
   'use strict';
@@ -9570,7 +9694,7 @@ function syncUnifiedVersionMetadata(){
     if(el===document.documentElement||el===document.body)return;
     const number=el.querySelector('[data-version-number]'),channel=el.querySelector('[data-version-channel]');
     if(number)number.textContent=INTEGRATED_VERSION.replace(/\s+TEST$/,''); else el.textContent=INTEGRATED_VERSION.replace(/\s+TEST$/,'');
-    if(channel)channel.textContent=window.CoupleMix?'TEST · MIX1':INTEGRATED_CHANNEL;
+    if(channel)channel.textContent=window.CoupleMix?'TEST · MIX1 R3':INTEGRATED_CHANNEL;
     el.setAttribute('data-channel',INTEGRATED_CHANNEL);
   });
   document.documentElement.removeAttribute('data-app-version');
@@ -9914,6 +10038,7 @@ function injectUnifiedKeys(source,mode){
  else if(window.__TEST_MODEL_CHOICE__==='35r63align'){if(!window.R63AlignTestEngine||window.R63AlignTestEngine.ENGINE!=='G35_R63_ALIGN')throw Error('R63_ALIGN_MODULE_NOT_LOADED');source=window.R63AlignTestEngine.adaptEmbedded(source,mode);}
  else if(window.__TEST_MODEL_CHOICE__==='35mix'){source=window.CoupleMix.adaptEmbedded(source,mode);}
  if(window.CoupleMix&&mixAppFrame)source=window.CoupleMix.audioAdapter(source,mode);
+ if(mixAppFrame)source=window.CoupleTestResults.adapt(source,mode);
  const boot=buildUnifiedEmbeddedBoot(mode,{diagnosticClone:false});
  const demoBoot=window.__TEST_MODEL_CHOICE__==='31'?'<scr'+'ipt>('+koDemoRuntime.toString()+')('+JSON.stringify(mode)+');</scr'+'ipt>':'';
  const lunaBoot=window.__TEST_MODEL_CHOICE__==='luna'?'<scr'+'ipt>('+lunaChildBridge.toString()+')('+JSON.stringify(mode)+');</scr'+'ipt>':'';
@@ -11320,7 +11445,7 @@ syncVisibleViewport();
 
 <script id="release-notes-final-script-v361157">
 (function(){
- const RELEASE_DATA=Object.freeze({"version":"V3.61.209 TEST · MIX1","id":"test-mix1-20261226","seenKey":"test_mix1_notice_seen","ko":{"sub":"3.5 Flash-Lite · TEST MIX1","summary":["746쌍 중 대화에 맞는 단어와 문맥을 정번역에 반영합니다.","영어를 별도 음성으로 읽고, 응답이 늦으면 두 구간까지 미리 받습니다. 번역 엔진 메뉴에서 설정과 통계를 확인하세요."],"sections":[["정번역과 역번역",["역번역은 바로 앞에 표시한 문장만 사용합니다.","직접 입력한 원문은 바꾸지 않습니다."]],["영어 음성",["영어가 섞이면 음성 요청 수가 늘 수 있습니다. 재생 중 정지할 수 있습니다."]]],"previous":"기존 TEST 엔진도 계속 선택할 수 있습니다."},"lo":{"sub":"3.5 Flash-Lite · TEST MIX1","summary":["ເລືອກຄຳສັບຈາກ 746 ຄູ່ຕາມບໍລິບົດ.","ອ່ານຄຳພາສາອັງກິດດ້ວຍສຽງພາສາອັງກິດ."],"sections":[["ສຽງອ່ານ",["ປ່ຽນການອ່ານພາສາອັງກິດໄດ້ໃນເມນູ TEST."]]],"previous":""}});
+ const RELEASE_DATA=Object.freeze({"version":"V3.61.209 TEST · MIX1 R3","id":"test-mix1-20261226","seenKey":"test_mix1_notice_seen","ko":{"sub":"3.5 Flash-Lite · TEST MIX1","summary":["746쌍 중 대화에 맞는 단어와 문맥을 정번역에 반영합니다.","영어를 별도 음성으로 읽고, 응답이 늦으면 두 구간까지 미리 받습니다. 번역 엔진 메뉴에서 설정과 통계를 확인하세요."],"sections":[["정번역과 역번역",["역번역은 바로 앞에 표시한 문장만 사용합니다.","직접 입력한 원문은 바꾸지 않습니다."]],["영어 음성",["영어가 섞이면 음성 요청 수가 늘 수 있습니다. 재생 중 정지할 수 있습니다."]]],"previous":"기존 TEST 엔진도 계속 선택할 수 있습니다."},"lo":{"sub":"3.5 Flash-Lite · TEST MIX1","summary":["ເລືອກຄຳສັບຈາກ 746 ຄູ່ຕາມບໍລິບົດ.","ອ່ານຄຳພາສາອັງກິດດ້ວຍສຽງພາສາອັງກິດ."],"sections":[["ສຽງອ່ານ",["ປ່ຽນການອ່ານພາສາອັງກິດໄດ້ໃນເມນູ TEST."]]],"previous":""}});
  function safeGet(k){try{return localStorage.getItem(k)}catch(_){return null}} function safeSet(k,v){try{localStorage.setItem(k,v)}catch(_){} }
  function esc(s){return String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]))}
  function releaseLang(){try{if(currentMode==='wife')return 'lo';if(currentMode==='husband')return 'ko';const st=typeof readUnifiedPersistentUiState==='function'?readUnifiedPersistentUiState():null;return st&&(st.currentMode==='wife'||st.view==='wife')?'lo':'ko'}catch(_){return 'ko'}}
@@ -11356,94 +11481,6 @@ syncVisibleViewport();
 })();
 </script>
 
-<script id="test-warning-only-four-route-ui-20261024">
-/* TEST ONLY: local, non-blocking Thai/Han warning for BOTH main-app directions.
-   Does not alter translation, copy, retry, prompts, credentials, network or DB.
-   Existing forward warnings stay authoritative; add a fallback only if absent. */
-(function(){
-  'use strict';
-  if(window.__testWarningOnlyFourRoutes20261024)return;
-  const mounted=new WeakSet();
-  const FOREIGN_RUNS=/[\u0E00-\u0E7F]+|[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]+/gu;
-  function scan(text,source){
-    const target=String(text||''),origin=String(source||'');
-    const thai=[],han=[];
-    for(const m of target.matchAll(FOREIGN_RUNS)){
-      const run=m[0];
-      if(origin.includes(run))continue; // quoted source/name retained verbatim: avoid false warning
-      if(/[\u0E00-\u0E7F]/u.test(run))thai.push(run);
-      else han.push(run);
-    }
-    return{thai:thai.length,han:han.length,warning:thai.length+han.length>0};
-  }
-  function banner(doc,anchor,stage){
-    let el=doc.getElementById('testScriptWarningOnly-'+stage);
-    if(el)return el;
-    el=doc.createElement('div');
-    el.id='testScriptWarningOnly-'+stage;
-    el.setAttribute('role','status');el.setAttribute('aria-live','polite');
-    el.style.cssText='display:none;margin:0 0 10px;padding:9px 11px;border:1px solid #e6c66e;border-radius:8px;background:#fff7df;color:#805300;font-size:12px;font-weight:700;line-height:1.5;white-space:normal;overflow-wrap:anywhere';
-    anchor.insertAdjacentElement('afterend',el);
-    return el;
-  }
-  function attach(mode){
-    const frame=document.getElementById(mode==='wife'?'wifeFrame':'husbandFrame');
-    if(!frame)return false;
-    let doc;
-    try{doc=frame.contentDocument}catch(_){return false}
-    if(!doc||!doc.body||mounted.has(doc))return false;
-    const primary=doc.getElementById(mode==='wife'?'koResult':'laoResult');
-    const back=doc.getElementById('backResult');
-    if(!primary||!back)return false;
-    const srcBox=doc.getElementById(mode==='wife'?'loInput':'krInput');
-    const forward=banner(doc,primary,'forward');
-    const backWarn=banner(doc,back,'back');
-    const localeLao=mode==='wife';
-    const refresh=()=>{
-      const original=srcBox?.value||'';
-      const rows=[
-        {node:primary,warning:forward,isBack:false},
-        {node:back,warning:backWarn,isBack:true}
-      ];
-      for(const row of rows){
-        const plain=String(row.node.textContent||'').trim(),found=scan(plain,original);
-        const old=(!row.isBack)?doc.getElementById('forwardScriptWarning'):null;
-        const existingShown=!!(old&&old.classList.contains('show')&&String(old.textContent||'').trim());
-        const show=found.warning&&!(existingShown&&!row.isBack);
-        row.warning.style.display=show?'block':'none';
-        row.warning.textContent=show?(localeLao
-          ? '⚠️ ພົບຕົວອັກສອນໄທ/ຈີນທີ່ອາດປະປົນໃນ'+(row.isBack?'ຜົນແປກັບ':'ຜົນແປ')+' (ໄທ '+found.thai+', ຈີນ '+found.han+'). ຜົນແປຍັງເບິ່ງ ແລະ ຄັດລອກໄດ້. ຫາກບໍ່ຖືກ ກະລຸນາກົດ [ແປໃໝ່] ເອງ.'
-          : '⚠️ '+(row.isBack?'역번역':'정번역')+'에 태국 문자('+found.thai+') 또는 한자('+found.han+') 혼입이 의심됩니다. 결과와 복사는 유지됩니다. 필요하면 [재번역]을 직접 누르세요.'):'';
-      }
-    };
-    const Obs=doc.defaultView?.MutationObserver;
-    if(!Obs)return false;
-    const observer=new Obs(refresh);
-    observer.observe(primary,{childList:true,subtree:true,characterData:true});
-    observer.observe(back,{childList:true,subtree:true,characterData:true});
-    mounted.add(doc);refresh();
-    return true;
-  }
-  for(const mode of ['husband','wife']){
-    const frame=document.getElementById(mode==='wife'?'wifeFrame':'husbandFrame');
-    frame?.addEventListener('load',()=>attach(mode));
-    attach(mode);
-  }
-  window.__testWarningOnlyFourRoutes20261024=Object.freeze({
-    scan,attach,nonBlocking:true,manualRetranslateOnly:true,
-    smoke:()=>{
-      const cases=[
-        scan('ສະບາຍດີนะ','안녕').warning,
-        scan('ມາ突然','한국어').warning,
-        scan('ເປັນຫຍັງ','괜찮아').warning===false,
-        scan('한국어นะ','라오어').warning,
-        scan('ຄຳ突然','突然을 보존해줘').warning===false
-      ];
-      return{ok:cases.every(Boolean),cases,networkCalls:0};
-    }
-  });
-})();
-</script>
 <script src="./luna-base-prompts.js?v=20261114-fix3" defer></script>
 <script src="./luna-core.js?v=20261114-fix3" defer></script>
 <script src="./luna-name-fast-prompts-20261114.js?v=20261114-fix3" defer></script>
