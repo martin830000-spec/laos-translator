@@ -1,6 +1,6 @@
 {
   "version": "V3.61.209",
-  "build": "20261228-V3.61.209-TEST-MIX15-R1",
-  "buildId": "20261228-V3.61.209-TEST-MIX15-R1",
-  "notes": "TEST MIX15. 3.5 Flash-Lite MINIMAL, 2048. Four independent paths with 2,917 contextual pairs. Direct visible input only for BACK. Keeps script alerts, laugh handling and English TTS."
+  "build": "20261228-V3.61.209-TEST-MIX17-R1",
+  "buildId": "20261228-V3.61.209-TEST-MIX17-R1",
+  "notes": "TEST MIX17. Flash-Lite 3.5 MINIMAL, 2048. 3,003 contextual pairs plus lexical variants, ingredient lists, four independent paths. Only displayed FIRST is used for BACK. Keeps script alerts, laughter and English TTS."
 }
